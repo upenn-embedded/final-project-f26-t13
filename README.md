@@ -21,33 +21,46 @@
 ### 2. Motivation
 
 ### 3. System Block Diagram
-
 ![System Block Diagram](images/system-block-diagram.png)
 
 ### 4. Design Sketches
 
 #### Exterior View
-
 ![Exterior View](images/exterior-view.png)
 
-#### Exploded View
-
+#### Exploded Structure And Inter-Layer Connections
 ![Exploded View](images/exploded-view.png)
 
 ### 5. Software Requirements Specification (SRS)
 
 **5.1 Definitions, Abbreviations**
 
-Here, you will define any special terms, acronyms, or abbreviations you plan to use for hardware
+The following terms are used or expected in the software requirements.
+
+| Term | Definition |
+| ---- | ---------- |
+| MCU | Microcontroller unit. The ATmega328PB handles sensor acquisition and local control. |
+| IMU | Inertial measurement unit. Its acceleration data are used to estimate steps and activity. |
+| PPG | Photoplethysmography. Optical sensing used to estimate heart rate. |
+| BPM | Beats per minute. The unit used to report heart rate. |
+| I2C | Two-wire serial bus shared by the IMU, temperature, PPG, and GPS sensors. |
+| PWM | Pulse-width modulation. The MCU output signal used to control the buzzer driver. |
+| GPS | Global Positioning System. Provides the collar's geographic position. |
+| LCD | Liquid crystal display. The local screen on the collar. |
+| Dashboard | The phone-accessible interface for viewing sensor readings, location, and alerts. |
 
 **5.2 Functionality**
 
-| ID     | Description                                                                                                                                                                                                              |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| SRS-01 | The IMU 3-axis acceleration will be measured with 16-bit depth every 100 milliseconds +/-10 milliseconds                                                                                                                 |
-| SRS-02 | The distance sensor shall operate and report values at least every .5 seconds.                                                                                                                                           |
-| SRS-03 | Upon non-nominal distance detected (i.e., the trap mechanism has changed at least 10 cm from the nominal range), the system shall be able to detect the change and alert the user in a timely manner (within 5 seconds). |
-| SRS-04 | Upon a request from the user, the system shall get an image from the internal camera and upload the image to the user system within 10s.                                                                                 |
+| ID | Description |
+| -- | ----------- |
+| SRS-01 | Sample three-axis acceleration every 20 +/- 2 ms and update the step count once per second. |
+| SRS-02 | Acquire digital PPG at nominal 100 Hz, update heart rate at least every 2 seconds with valid input, and measure contact temperature every 1.0 +/- 0.1 seconds. |
+| SRS-03 | Update position and fix status within 1 second of receiving a complete GPS report. |
+| SRS-04 | Refresh displayed readings within 1 second and respond to page-selection buttons within 500 ms. |
+| SRS-05 | Upload readings and alarm status once per second; display each record on the dashboard within 3 seconds of creation. |
+| SRS-06 | Start the buzzer within 100 ms of confirming a high-temperature or high/low-heart-rate alarm. |
+
+Accuracy targets apply to controlled reference tests; on-animal accuracy remains unverified.
 
 ### 6. Hardware Requirements Specification (HRS)
 
