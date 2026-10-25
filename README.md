@@ -39,7 +39,7 @@ Our project combines activity tracking, heart rate, body temperature, and GPS lo
 
 **5.1 Definitions, Abbreviations**
 
-The following terms are used or expected in the software requirements.
+The following special terms are used in the software requirements.
 
 | Term | Definition |
 | ---- | ---------- |
@@ -48,9 +48,7 @@ The following terms are used or expected in the software requirements.
 | PPG | Photoplethysmography. Optical sensing used to estimate heart rate. |
 | BPM | Beats per minute. The unit used to report heart rate. |
 | I2C | Two-wire serial bus shared by the IMU, temperature, PPG, and GPS sensors. |
-| PWM | Pulse-width modulation. The MCU output signal used to control the buzzer driver. |
 | GPS | Global Positioning System. Provides the collar's geographic position. |
-| LCD | Liquid crystal display. The local screen on the collar. |
 | Dashboard | The phone-accessible interface for viewing sensor readings, location, and alerts. |
 
 **5.2 Functionality**
