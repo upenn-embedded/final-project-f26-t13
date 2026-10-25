@@ -87,15 +87,15 @@ Here, you will define any special terms, acronyms, or abbreviations you plan to 
 ### 8. Final Demo Goals
 For the final demo, we will show the collar running end to end on a bench setup and on a team member wearing it, since on-animal testing is out of scope. We plan to demonstrate:
 
-**Live sensing**. The IMU, PPG, temperature sensor, and GPS all operate at the same time. Step count, heart rate, temperature, and position update at the rates in SRS-01 to SRS-03.
+**1. Live sensing**. The IMU, PPG, temperature sensor, and GPS all operate at the same time. Step count, heart rate, temperature, and position update at the rates in SRS-01 to SRS-03.
 
-**Local display**. The LCD shows current readings and updates within 1 second. Buttons switch between pages within 500 ms (SRS-04).
+**2. Local display**. The LCD shows current readings and updates within 1 second. Buttons switch between pages within 500 ms (SRS-04).
 
-**Dashboard**. A phone shows readings, location, and alarm status, with each record appearing within 3 seconds of creation (SRS-05).
+**3. Dashboard**. A phone shows readings, location, and alarm status, with each record appearing within 3 seconds of creation (SRS-05).
 
-**Alarm behavior**. We will trigger a high-temperature alarm and a high/low heart-rate alarm, for example with a warm object or a simulated input. The buzzer must start within 100 ms of the alarm being confirmed (SRS-06).
+**4. Alarm behavior**. We will trigger a high-temperature alarm and a high/low heart-rate alarm, for example with a warm object or a simulated input. The buzzer must start within 100 ms of the alarm being confirmed (SRS-06).
 
-**Validation evidence**. We will show logged timing data and controlled reference comparisons for the SRS and HRS requirements, and state clearly which accuracy claims apply only to controlled tests.
+**5. Validation evidence**. We will show logged timing data and controlled reference comparisons for the SRS and HRS requirements, and state clearly which accuracy claims apply only to controlled tests.
 
 ### 9. Sprint Planning
 
