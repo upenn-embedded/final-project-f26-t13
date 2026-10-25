@@ -17,8 +17,12 @@
 ## Final Project Proposal
 
 ### 1. Abstract
+We are building a smart pet collar that monitors an animal’s health and location in real time. An ATmega328PB microcontroller collects data from an inertial measurement unit for step and activity counting, an optical PPG sensor for heart rate, a contact temperature sensor, and a GPS module for position. Readings appear on a small onboard LCD, where buttons switch between pages, and are uploaded once per second to a phone-accessible dashboard. When temperature rises too high or heart rate leaves a safe range, a buzzer sounds within 100 milliseconds to alert nearby owners. The system helps owners detect illness, overheating, and lost pets early. Accuracy targets are validated against controlled reference tests, while accuracy on real animals remains unverified and is planned for future work.
 
 ### 2. Motivation
+Pets cannot tell us when they feel unwell, and many health problems, such as fever, overheating, or an abnormal heart rate, are easy to miss until they become serious. Pets can also wander off or get lost, leaving owners with little information about where to look. Existing pet trackers often focus on location alone, while health-oriented wearables can be expensive and depend on closed ecosystems.
+
+Our project combines activity tracking, heart rate, body temperature, and GPS location in one low-cost collar built around a simple microcontroller. We want owners to see their pet’s condition at a glance, on the collar’s LCD or on a phone dashboard, and to be alerted immediately when a reading looks dangerous. The project is also a chance to integrate several sensors on a shared I2C bus, schedule them under real-time timing constraints, and build a complete embedded system from sensing and local control to wireless reporting.
 
 ### 3. System Block Diagram
 ![System Block Diagram](images/system-block-diagram.png)
@@ -81,7 +85,13 @@ Here, you will define any special terms, acronyms, or abbreviations you plan to 
 
 
 ### 8. Final Demo Goals
+For the final demo, we will show the collar running end to end on a bench setup and on a team member wearing it, since on-animal testing is out of scope. We plan to demonstrate:
 
+**Live sensing**. The IMU, PPG, temperature sensor, and GPS all operate at the same time. Step count, heart rate, temperature, and position update at the rates in SRS-01 to SRS-03.
+**Local display**. The LCD shows current readings and updates within 1 second. Buttons switch between pages within 500 ms (SRS-04).
+**Dashboard**. A phone shows readings, location, and alarm status, with each record appearing within 3 seconds of creation (SRS-05).
+**Alarm behavior**. We will trigger a high-temperature alarm and a high/low heart-rate alarm, for example with a warm object or a simulated input. The buzzer must start within 100 ms of the alarm being confirmed (SRS-06).
+**Validation evidence**. We will show logged timing data and controlled reference comparisons for the SRS and HRS requirements, and state clearly which accuracy claims apply only to controlled tests.
 
 ### 9. Sprint Planning
 
