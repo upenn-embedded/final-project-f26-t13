@@ -22,7 +22,17 @@
 
 ### 3. System Block Diagram
 
+![System Block Diagram](images/system-block-diagram.png)
+
 ### 4. Design Sketches
+
+#### Exterior View
+
+![Exterior View](images/exterior-view.png)
+
+#### Exploded View
+
+![Exploded View](images/exploded-view.png)
 
 ### 5. Software Requirements Specification (SRS)
 
