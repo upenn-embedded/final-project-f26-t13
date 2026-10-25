@@ -1,18 +1,18 @@
 # Final Project
 
-**Team Number:**
+**Team Number:** 13
 
 **Team Name:**
 
-| Team Member Name | Email Address       |
-|------------------|---------------------|
-| [Name 1]         | [Email 1]           |
-| [Name 2]         | [Email 2]           |
-| [Name 3]         | [Email 3]           |
+| Team Member Name | Email Address |
+|------------------|---------------|
+| Yifan Ye | yifan25@engineering.upenn.edu |
+| Zheng Li | liz140@engineering.upenn.edu |
+| Junhao Li | junhaoli@engineering.upenn.edu |
 
-**GitHub Repository URL:**
+**GitHub Repository URL:** https://github.com/upenn-embedded/final-project-f26-t13
 
-**GitHub Pages Website URL:** [for final submission]*
+**GitHub Pages Website URL:** TBD (for final submission)
 
 ## Final Project Proposal
 
