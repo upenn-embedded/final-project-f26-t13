@@ -107,6 +107,18 @@ Accuracy targets apply to controlled reference tests; on-animal accuracy remains
 | HRS-05 | A three-axis accelerometer shall provide 16-bit acceleration readings at a sampling rate of at least 50 Hz. For the initial validated animal and walking condition, estimated step-count error shall be no greater than 15% per trial.                  | Record acceleration and timestamps for 60 seconds and verify the sampling rate.                                                                                                                    |
 
 ### 7. Bill of Materials (BOM)
+| Component | Model / Board | Interface | Estimated Cost |
+|---|---|---|---:|
+| IMU | Adafruit LSM6DS3TR-C | I²C | $9.95 |
+| Temperature sensor | Adafruit TMP117 | I²C | $11.50 |
+| GPS receiver | Adafruit PA1010D | I²C | $29.95 |
+| LCD | Adafruit 1.14″ ST7789 TFT | SPI + GPIO | $9.95 |
+| Wireless module | Adafruit Feather ESP32 V2 | UART | $19.95 |
+| Rechargeable batteries | Panasonic AAA NiMH, 1.2 V, 750 mAh × 3 | Power | $11.67 |
+| Battery holder | Adafruit three-AAA holder | Power | $1.95 |
+| Boost converter | Adafruit TPS61023 MiniBoost | Power | $3.95 |
+| Optional PPG board | SparkFun SEN-16474, MAX30101 | I²C | ≈ $34.39 |
+| **Listed components subtotal** | | | **$98.87** |
 
 The major hardware components of our smart pet collar include an ATmega328PB microcontroller, a heart rate sensor, a temperature sensor, a GPS module, an ESP32 wireless communication module, an IMU, an LCD display, and a rechargeable battery with power management circuitry.
 
