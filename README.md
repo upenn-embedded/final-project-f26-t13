@@ -2,7 +2,7 @@
 
 **Team Number:** 13
 
-**Team Name:**
+**Team Name:** Paw Pulse
 
 | Team Member Name | Email Address                  |
 | ---------------- | ------------------------------ |
