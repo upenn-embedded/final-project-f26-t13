@@ -142,30 +142,12 @@ For the final demo, we will show the collar running end to end on a bench setup 
 
 ### 9. Sprint Planning
 
-| Milestone  | Functionality Achieved | Distribution of Work |
-| ---------- | ---------------------- | -------------------- |
-| Sprint #1  |                        |                      |
-| Sprint #2  |                        |                      |
-| MVP Demo   |                        |                      |
-| Final Demo |                        |                      |
-
-**This is the end of the Project Proposal section. The remaining sections will be filled out based on the milestone schedule.**
-
-## Sprint Review #1
-
-### Last week's progress
-
-### Current state of project
-
-### Next week's plan
-
-## Sprint Review #2
-
-### Last week's progress
-
-### Current state of project
-
-### Next week's plan
+The project will follow four milestones, progressing from individual module testing to complete system integration and validation. The proposed work distribution is shown below. All team members will participate in integration and testing.
+Milestone	Functionality Achieved (Planned)	Distribution of Work
+Sprint #1	Establish stable power and MCU operation. Test I²C communication with the IMU, temperature, GPS and PPG sensors individually.	Yifan Ye: power and wiring. Zheng Li: sensor drivers. Junhao Li: ESP32 communication setup.
+Sprint #2	Integrate sensor acquisition and basic data processing. Implement LCD pages, button input and buzzer control.	Yifan Ye: LCD, buttons and buzzer. Zheng Li: sampling, step counting and experimental heart-rate estimation. Junhao Li: UART telemetry and dashboard development.
+Sprint #3	Demonstrate live sensor readings on the LCD and phone dashboard. Trigger alarms using controlled or simulated inputs.	Yifan Ye: hardware assembly. Zheng Li: firmware integration and timing checks. Junhao Li: Wi-Fi reporting and dashboard integration.
+Final Demo	Complete the enclosure and demonstrate the full system. Present timing logs, controlled reference comparisons and battery-runtime results.	Yifan Ye: enclosure and power tests. Zheng Li: sensing and alarm validation. Junhao Li: dashboard validation and evidence organization. All members: final demonstration and report.
 
 ## MVP Demo
 
