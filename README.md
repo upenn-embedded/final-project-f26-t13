@@ -175,6 +175,7 @@ Estimates are rough planning figures. Actual task times were not recorded.
 
 - The ATmega acquisition program compiled with MPLAB XC8, and the Feather ESP32-S3 forwarding program compiled with the Arduino ESP32 toolchain.
 - The dashboard capture shows the device-input session at 50 Hz and a cloud estimate of 91 steps. The count awaits comparison against a video reference. [Sprint 1 dashboard capture](validation/sprint-1/dashboard.png)
+- <img width="1252" height="668" alt="image" src="https://github.com/user-attachments/assets/624f3748-9ccf-4089-a733-df3a7ee90cd7" />
 - The live endpoint exposes the current session and its declared sample rate. [Paw Pulse dashboard](https://paw-pulse-t13.appreciativecalf8.chatgpt.site/) · [Live step API](https://paw-pulse-t13.appreciativecalf8.chatgpt.site/api/v1/steps)
 - <img width="1221" height="655" alt="image" src="https://github.com/user-attachments/assets/1a19c716-6962-46d9-9de9-c3966f290c7b" />
 
