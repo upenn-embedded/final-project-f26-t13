@@ -1,0 +1,36 @@
+{
+  "status": "passed",
+  "reference": "Independent NumPy implementation using exact exported HDF5 weights",
+  "tensorflowParityVerified": false,
+  "liveAnimalValidation": false,
+  "cases": [
+    {
+      "case": 0,
+      "maxAbsError": 2.761117340321917e-8,
+      "label": "Lying chest",
+      "inferenceMs": 94.8
+    },
+    {
+      "case": 1,
+      "maxAbsError": 2.4370718965105453e-7,
+      "label": "Lying chest",
+      "inferenceMs": 6.5
+    },
+    {
+      "case": 2,
+      "maxAbsError": 2.0258725444421977e-7,
+      "label": "Lying chest",
+      "inferenceMs": 6.78
+    }
+  ],
+  "checked": [
+    "weights SHA-256",
+    "three deterministic synthetic windows",
+    "metadata encoding equivalence",
+    "probability normalization",
+    "missing metadata rejected",
+    "wrong sample rate rejected",
+    "wrong window shape rejected",
+    "unseen breed rejected"
+  ]
+}

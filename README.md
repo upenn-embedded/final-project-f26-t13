@@ -14,6 +14,8 @@
 
 **GitHub Pages Website URL:** TBD (for final submission)
 
+**Live Dashboard URL:** [Paw Pulse](https://paw-pulse-t13.appreciativecalf8.chatgpt.site)
+
 ## Final Project Proposal
 
 ### 1. Abstract
@@ -28,7 +30,9 @@ Our project combines activity tracking, heart rate, body temperature, and GPS lo
 
 ### 3. System Block Diagram
 
-![System Block Diagram](images/system-block-diagram.png)
+[System Block Diagram](images/paw-pulse-data-flow.png)
+
+Current implemented IMU-to-cloud path, including device communication, cloud step processing, and the simulation behavior test. Other planned collar modules are described below.
 
 ### 4. Design Sketches
 
@@ -167,23 +171,66 @@ Estimates are rough planning figures. Actual task times were not recorded.
 | Bring up the ATmega328PB and LSM6DSO on the bench | 1 hours | Junhao Li | The MCU starts reliably on bench power, reads the IMU identity over I²C, and produces three acceleration and three gyroscope channels that respond to movement. |
 | Configure periodic IMU acquisition | 2 hours | Junhao Li | The ATmega produces timestamped 16-bit samples for all six axes on a 20 ms schedule. A 60-second capture is saved for interval and dropped-sample checks. |
 | Bring up ATmega-to-ESP32 UART | 1 hour | Junhao Li | The ESP32 receives and parses timestamped six-axis records from the ATmega over UART at 57,600 baud (8N1). |
-| Upload six-axis batches from ESP32 to Paw Pulse | 2 hours | Yifan Ye | The ESP32 converts the readings to g and °/s and uploads a 50-sample batch over HTTPS. Paw Pulse accepts it at `/api/v1/steps`. |
-| Develop and verify the Paw Pulse dashboard | 3 hour | Yifan Ye | The dashboard displays the cloud step estimate from uploaded device data. Save a dashboard capture and record creation-to-display times against the three-second target. |
+| Upload six-axis batches from ESP32 to Paw Pulse | 2 hours | Yifan Ye | The ESP32 uploads six-axis samples and device status over authenticated HTTPS; the cloud accepts the data and the dashboard updates. |
+| Develop and verify the Paw Pulse dashboard | 3 hours | Yifan Ye | The dashboard displays device status, session step estimates, and clearly labeled behavior test results, with screenshots of the working path. |
 | Other sensors — ______ | ______ | Zheng Li | ______ |
 
-#### Proof of work
+#### Website, ESP32 communication and cloud processing — Yifan Ye
 
-- The ATmega acquisition program compiled with MPLAB XC8, and the Feather ESP32-S3 forwarding program compiled with the Arduino ESP32 toolchain.
-- The dashboard capture shows the device-input session at 50 Hz and a cloud estimate of 91 steps. The count awaits comparison against a video reference. [Sprint 1 dashboard capture](validation/sprint-1/dashboard.png)
-- <img width="1252" height="668" alt="image" src="https://github.com/user-attachments/assets/624f3748-9ccf-4089-a733-df3a7ee90cd7" />
-- The live endpoint exposes the current session and its declared sample rate. [Paw Pulse dashboard](https://paw-pulse-t13.appreciativecalf8.chatgpt.site/) · [Live step API](https://paw-pulse-t13.appreciativecalf8.chatgpt.site/api/v1/steps)
-- <img width="1221" height="655" alt="image" src="https://github.com/user-attachments/assets/1a19c716-6962-46d9-9de9-c3966f290c7b" />
+**Completed functions.** The ESP32 now uploads live IMU data to the [Paw Pulse website](https://paw-pulse-t13.appreciativecalf8.chatgpt.site/). The dashboard displays device connectivity, the 50 Hz IMU stream, estimated session steps, and a behavior timeline. The supplied captures show 68 estimated steps and successful telemetry, step-processing, and behavior-inference requests.
+
+**Connection and API path.** The IMU connects to the ATmega328PB over I²C. The ATmega forwards six-axis readings over UART through a voltage-level shifter to the Feather ESP32-S3. The ESP32 joins Wi-Fi, converts readings to g and degrees/second, and sends JSON to the website over authenticated HTTPS.
+
+[System Block Diagram](images/paw-pulse-data-flow.png)
+
+The backend uses TypeScript API routes to validate the device key and payload, process the data, and store records/results in Cloudflare D1. The website polls `/api/v1/dashboard` to display the latest readings, step result, and behavior history.
+
+| API | Implemented function |
+| --- | --- |
+| `POST /api/v1/telemetry` | Accept device/sensor status and update dashboard readings. |
+| `POST /api/v1/steps` | Process continuous 50 Hz six-axis batches and return session steps and cadence. |
+| `POST /api/v1/inference` | Run the behavior model on a 100×6 input window and return a behavior label and model scores. |
+| `GET /api/v1/dashboard` | Supply readings, step results, and behavior history to the web interface. |
+
+**Algorithms and where they run.**
+
+| Location | Algorithm / responsibility |
+| --- | --- |
+| ATmega and ESP32 (device side) | Sensor acquisition, frame validation, unit conversion, and data forwarding. The ESP32 also performs temporary 50-to-100 Hz linear resampling for the behavior test. |
+| Cloudflare Workers (cloud edge): step counting | `paw-dsp-1`, a streaming DSP algorithm: gravity compensation, smoothing, adaptive thresholds, peak/trough detection, and rhythm/periodicity checks. Eight regular candidates confirm a walking bout; rotation/impact gates reject unsuitable motion. State carries across continuous uploads. |
+| Cloudflare Workers (backend): behavior classification | A pretrained **CNN + LSTM**, with **17 behavior classes** and **218,417 parameters**, exported to a JavaScript inference runtime. Conv1D layers extract motion patterns and LSTM layers process their temporal structure. [Model source](https://github.com/olayinkags/Dog-Movement-Recognition). |
+
+For the current desktop behavior test, the ESP32 resamples the original 50 Hz stream onto a 100 Hz grid and submits one one-second window every four seconds. Requests use reference test metadata and are labeled **simulation**. Step counting continues to use original 50 Hz data. These tests demonstrate the complete data/model/display path; behavior accuracy on a dog and the resampling adaptation remain unvalidated. Current uploads use four-second batches, so the original one-second reporting and three-second creation-to-display targets remain open.
+
+**Evidence**
+
+ESP32 reception and accepted requests to all three upload APIs:
+
+![ESP32 serial monitor showing accepted telemetry, steps and simulation inference requests](validation/sprint-1/esp32-https-behavior.png)
+
+Live dashboard showing connected status, 50 Hz input, and 68 estimated session steps:
+
+![Connected Paw Pulse dashboard showing 68 estimated session steps](validation/sprint-1/dashboard.png)
+
+Cloud behavior results displayed with simulation labels:
+
+![Paw Pulse behavior timeline with simulation labels](validation/sprint-1/behavior-timeline-simulation.png)
+
+**Code and evidence**
+
+| Location | Contents |
+| --- | --- |
+| [firmware/](firmware/README.md) | ATmega and ESP32 source, configuration template, and host tests. |
+| [MPLAB project](firmware/PawPulse.X) | Openable ATmega328PB project using the included IMU library. |
+| [Arduino sketch](firmware/esp32/paw_bridge/paw_bridge.ino) | UART reception, HTTPS uploads and behavior-input resampling. |
+| [cloud/](cloud/README.md) | Website, API routes, database migrations, step DSP, and CNN + LSTM runtime. [Snapshot provenance](cloud/SNAPSHOT.md). |
+| [validation/sprint-1/](validation/sprint-1) | The three evidence images above. |
 
 - **Other sensor evidence (Zheng Li)** — ______
 
 #### Reflection and adjustments
 
-The first firmware draft used Arduino libraries, so it failed to compile in the MPLAB XC8 project. The ATmega code was moved to register-level C and adjusted for the LSM6DSO available on the bench. The original per-second step summary did not contain the six-axis samples needed by the cloud counter, so the prototype switched to sending raw samples in one-second batches.
+The ATmega firmware uses register-level C for sensor acquisition, while the ESP32 provides the network connection to the cloud algorithms and dashboard.
 
 Sprint 1 focused on getting that motion path through to the dashboard. The 60-second interval and dropped-sample capture (HRS-05 and SRS-01), and the creation-to-display timing check (SRS-05) are still open.
 
@@ -192,30 +239,112 @@ Sprint 1 focused on getting that motion path through to the dashboard. The 60-se
 
 ## MVP Demo
 
+### 1. Implemented Functions
+
+Our MVP connects sensor acquisition on the ATmega328PB to the Paw Pulse cloud dashboard through an Adafruit Feather ESP32-S3. We have completed six-axis IMU acquisition, raw heart-rate-sensor signal acquisition, and the ESP32 communication path. The ATmega remains responsible for sensor timing and local application logic; the ESP32 handles UART reception and Wi-Fi/HTTPS transport.
+
+| Module | Implemented behavior | Scope of completion |
+| --- | --- | --- |
+| IMU | Read three-axis acceleration and three-axis angular velocity on the ATmega through I²C. | Six-axis signal acquisition is implemented. Use the validation record to enter sampling timing, scale settings, and observations. |
+| Heart-rate sensor | Read the sensor's raw optical/PPG signal on the ATmega for subsequent signal processing. | Raw signal acquisition is implemented. BPM estimation and accuracy against a reference are separate validation tasks. |
+| ESP32 communication | Transfer MCU data over UART, connect the Feather ESP32-S3 to Wi-Fi, and send authenticated HTTPS packets to the existing Paw Pulse API. | The uplink is implemented. Measured upload interval, latency, continuity, and recovery results are recorded separately. |
+
+The MVP uses the Feather ESP32-S3 available for prototyping. The Feather ESP32 V2 and other part selections in the proposal/BOM above describe the planned final hardware; use the [MVP validation record](docs/MVP_VALIDATION.md) to enter the exact boards used for this milestone.
+
+### 2. System Data Flow
+
+[System Block Diagram](images/paw-pulse-data-flow.png)
+
+The ATmega328PB's hardware TWI0 pins are PC4/SDA0 and PC5/SCL0. The IMU remains connected to the ATmega. UART carries MCU data to the ESP32, using a common ground and logic levels compatible with the ESP32's 3.3 V inputs. Pin assignments, actual MCU clock, voltage levels, and sensor configuration are recorded with the test setup.
+
+The current wiring plan uses ATmega `J201` pin 2 (`PD1/TXD0`, USART0) through level-shifter `B1`/`A1` to Feather pad `9` (`GPIO9`). The shifter's HV is connected to MCU-board 5 V, LV and OE to Feather 3 V, with all grounds connected. The IMU Qwiic red lead connects to `J202` pin 4 (3V3), black to `J202` pin 6 or 7 (GND), blue/SDA through bidirectional I²C level conversion to `J203` pin 5 (PC4), and yellow/SCL through conversion to `J203` pin 6 (PC5). The UART link is one-way at 38400 baud, 8N1; ESP USB debug output is separate.
+
+The cloud device ID is `paw-collar-01`. Requests use `Content-Type: application/json` and `Authorization: Bearer <device API key>`; credentials are kept outside tracked source and evidence files.
+
+| API | Purpose | Data and timing contract |
+| --- | --- | --- |
+| `GET /api/v1/health` | Check cloud service connectivity. | Read-only health response. |
+| `POST /api/v1/telemetry` | Upload sensor validity and status summaries. | Current bench configuration: one summary per four-second batch; the one-second requirement remains open. Unavailable values remain invalid/null; raw PPG values are not BPM. |
+| `POST /api/v1/steps` | Upload continuous six-axis samples for cloud step processing. | Current bench configuration: 200 rows at 50 Hz per four-second batch, in `[ax, ay, az, gx, gy, gz]` order, acceleration in g and angular velocity in degrees/second. |
+| `POST /api/v1/inference` | Cloud behavior-model desktop test. | One one-second window per batch, linearly resampled from 50 Hz onto a 100 Hz input grid; explicitly labeled `simulation` with reference test metadata. |
+
+Retries preserve the original payload and record identity. Missing samples must remain identifiable; a gap starts a new continuous step session. Raw PPG acquisition is demonstrated independently of a validated BPM estimate. Temperature, GPS, LCD/button behavior, buzzer deadlines, enclosure, and battery runtime are outside this milestone's completion claims. Physical execution of cloud commands and command acknowledgements require their own integration evidence.
+
+### 3. Demonstration and Evidence
+
+**Demo video:**
+
+**Test date:** November 13, 2026.
+
+**Firmware revision:**
+
+**Wiring photograph:**
+
+**Dashboard screenshot:** [Connected collar and 68 estimated session steps](validation/sprint-1/dashboard.png)
+
+| Demonstration | Observed result | Evidence |
+| --- | --- | --- |
+| Read six axes while the IMU is stationary, tilted, and rotated. | | |
+| Read raw PPG with stable contact, then remove contact to inspect signal validity. | | |
+| Transfer MCU packets to ESP32 and upload real IMU data to the dashboard. | Captured UART counters show no CRC errors or queue drops; step and telemetry requests are confirmed, and the dashboard displays 68 estimated session steps. | [Serial monitor](validation/sprint-1/esp32-https-behavior.png), [dashboard](validation/sprint-1/dashboard.png) |
+| Run the cloud behavior desktop test. | A 50-to-100 Hz resampled window is accepted by `/inference`; labels appear with simulation tags. Classification accuracy is unverified. | [Serial monitor](validation/sprint-1/esp32-https-behavior.png), [behavior timeline](validation/sprint-1/behavior-timeline-simulation.png) |
+| Retry an upload and verify that the original record/batch is not counted twice. | | |
+| Interrupt and restore Wi-Fi, then inspect sample gaps and upload recovery. | | |
+
+Measured values, test conditions, logs, and SRS/HRS mappings belong in the [MVP validation record](docs/MVP_VALIDATION.md). An implemented feature is not a recorded pass against a timing or accuracy requirement; those outcomes are entered after reviewing the corresponding measurements.
+
 ## Final Report
 
-Don't forget to make the GitHub pages public website!
-If you’ve never made a GitHub pages website before, you can follow this webpage (though, substitute your final project repository for the GitHub username one in the quickstart guide):  [https://docs.github.com/en/pages/quickstart](https://docs.github.com/en/pages/quickstart)
+The tables below track the requirements defined in the proposal. Validation outcomes and evidence are left for the final measurements. The live application is linked above; the GitHub Pages submission URL is recorded separately when available.
 
 ### 1. Video
 
+**Final demonstration video:**
+
 ### 2. Images
+
+**Completed device and enclosure:**
+
+**Circuit and wiring:**
+
+**Local display and dashboard:**
 
 ### 3. Results
 
 #### 3.1 Software Requirements Specification (SRS) Results
 
-| ID     | Description                                                                                               | Validation Outcome                                                                          |
-| ------ | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| SRS-01 | The IMU 3-axis acceleration will be measured with 16-bit depth every 100 milliseconds +/-10 milliseconds. | Confirmed, logged output from the MCU is saved to "validation" folder in GitHub repository. |
+| ID | Requirement | Validation Outcome | Evidence |
+| --- | --- | --- | --- |
+| SRS-01 | Sample acceleration every 20 +/- 2 ms and update the step count once per second. | Partial: 50 Hz input and a nonzero cloud count are displayed. Current cloud updates follow four-second batches; interval tolerance and count accuracy remain unmeasured. | [Serial](validation/sprint-1/esp32-https-behavior.png), [dashboard](validation/sprint-1/dashboard.png) |
+| SRS-02 | Acquire digital PPG at nominal 100 Hz, update heart rate at least every 2 seconds with valid input, and measure contact temperature every 1.0 +/- 0.1 seconds. | | |
+| SRS-03 | Update position and fix status within 1 second of a complete GPS report. | | |
+| SRS-04 | Refresh displayed readings within 1 second and respond to page-selection buttons within 500 ms. | | |
+| SRS-05 | Upload readings and alarm status once per second and display each record within 3 seconds of creation. | Partial: accepted HTTPS uploads and dashboard display demonstrated. Current batching is four seconds; one-second reporting and three-second creation-to-display compliance have not been established. | [Serial](validation/sprint-1/esp32-https-behavior.png), [dashboard](validation/sprint-1/dashboard.png) |
+| SRS-06 | Start the buzzer within 100 ms of confirming a temperature or heart-rate alarm. | | |
 
 #### 3.2 Hardware Requirements Specification (HRS) Results
 
-| ID     | Description                                                                                                                        | Validation Outcome                                                                                                      |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| HRS-01 | A distance sensor shall be used for obstacle detection. The sensor shall detect obstacles at a maximum distance of at least 10 cm. | Confirmed, sensed obstacles up to 15cm. Video in "validation" folder, shows tape measure and logged output to terminal. |
-|        |                                                                                                                                    |                                                                                                                         |
+| ID | Requirement | Validation Outcome | Evidence |
+| --- | --- | --- | --- |
+| HRS-01 | Use the ATmega328PB as the main controller and interface with sensors, LCD, and ESP32 through I²C, SPI, and UART. | Partial: IMU-to-MCU-to-ESP-to-cloud motion path demonstrated. This evidence does not validate LCD SPI or the remaining peripherals. | [Serial](validation/sprint-1/esp32-https-behavior.png), [dashboard](validation/sprint-1/dashboard.png) |
+| HRS-02 | Measure a controlled contact surface from 20°C to 45°C at least once per second, with calibrated error no greater than +/-0.5°C. | | |
+| HRS-03 | Provide GNSS coordinates/fix status at least once per second after fix; at least 90% of 60 stationary valid readings are within 10 m of the reference location. | | |
+| HRS-04 | Operate for at least 60 minutes with GNSS, periodic Wi-Fi uploads, and LCD active; keep the 3.3 V rail within +/-5% without unintended resets. | | |
+| HRS-05 | Provide 16-bit acceleration at at least 50 Hz; evaluate the proposal's step-count error target of no greater than 15% per trial under its specified validation conditions. | Partial: configured 50 Hz six-axis stream and session count are visible. Independent sample-timing capture and reference-count error measurement remain open. | [Serial](validation/sprint-1/esp32-https-behavior.png), [dashboard](validation/sprint-1/dashboard.png) |
+
+HRS-05's proposal refers to an initial validated animal, while the final demo plan limits testing to bench and human-worn conditions. Record the actual test subject and conditions with the result; a bench or human-worn trial does not establish on-animal accuracy.
 
 ### 4. Conclusion
 
+**Final integration outcome:**
+
+**Remaining limitations:**
+
+**Future work:**
+
 ## References
+
+- [MVP validation record](docs/MVP_VALIDATION.md)
+- [Paw Pulse live dashboard](https://paw-pulse-t13.appreciativecalf8.chatgpt.site)
+- [Microchip ATmega328PB data sheet](https://ww1.microchip.com/downloads/en/DeviceDoc/40001906C.pdf)
+- [Adafruit Feather ESP32-S3 pinouts](https://learn.adafruit.com/adafruit-esp32-s3-feather/pinouts)

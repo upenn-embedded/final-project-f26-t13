@@ -1,0 +1,5 @@
+* text=auto eol=crlf
+*.bin -text
+*.h5 -text
+*.pkl -text
+*.png -text

@@ -1,0 +1,3 @@
+esp32/paw_bridge/config.h
+build/
+__pycache__/

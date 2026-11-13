@@ -20,3 +20,22 @@
 
 #User Specific Files
 *.atsuo
+
+# Device credentials and local cloud state
+**/config.h
+.env
+.env.*
+**/.env
+**/.env.*
+**/.dev.vars
+**/.dev.vars.*
+.DS_Store
+**/node_modules/
+**/.wrangler/
+**/build/
+**/dist/
+**/nbproject/private/
+**/nbproject/Makefile-*.mk
+**/nbproject/Makefile-genesis.properties
+**/.generated_files/
+__pycache__/
