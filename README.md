@@ -148,6 +148,20 @@ The project will follow four milestones, progressing from individual module test
 | **Sprint #3** | Demonstrate live sensor readings on the LCD and phone dashboard. Trigger alarms using controlled or simulated inputs. | **Yifan Ye:** hardware assembly. **Zheng Li:** firmware integration and timing checks. **Junhao Li:** Wi-Fi reporting and dashboard integration. |
 | **Final Demo** | Complete the enclosure and demonstrate the full system. Present timing logs, controlled reference comparisons and battery-runtime results. | **Yifan Ye:** enclosure and power tests. **Zheng Li:** sensing and alarm validation. **Junhao Li:** dashboard validation and evidence organization. **All members:** final demonstration and report. |
 
+### Sprint 1 — IMU and ESP32 bring-up (November 13, 2026)
+
+**Goal.** Bring up the ATmega328PB and IMU, then verify that the ESP32 can deliver motion data to the Paw Pulse dashboard.
+
+| Workstream | Sprint 1 result |
+| --- | --- |
+| IMU and MCU | The bench prototype uses a SparkFun LSM6DSO over I²C. The ATmega328PB reads three 16-bit acceleration axes and three 16-bit gyroscope axes on a 20 ms schedule (50 Hz target). The ATmega build passed in MPLAB XC8. |
+| ESP32 communication | The prototype Feather ESP32-S3 receives the samples over UART at 57,600 baud (8N1), converts them to g and °/s, and sends batches of 50 samples over HTTPS to `/api/v1/steps`. The ESP32 build passed. |
+| Dashboard | The live API returned a device-reported 50 Hz stream. The dashboard displayed the cloud step estimate for the session. The count is an estimate and has yet to be compared with a video reference. |
+
+**Evidence.** [Paw Pulse dashboard](https://paw-pulse-t13.appreciativecalf8.chatgpt.site/) · [Live step API](https://paw-pulse-t13.appreciativecalf8.chatgpt.site/api/v1/steps). The API shows the latest session and its declared sample rate.
+
+**Carryover to Sprint 2.** Capture a 60-second timestamped IMU log to measure actual sample intervals and dropped samples (HRS-05 and SRS-01). Time a record from creation to dashboard display to check the three-second target in SRS-05. Continue individual bring-up of the temperature, PPG, and GPS modules.
+
 ## MVP Demo
 
 ## Final Report
