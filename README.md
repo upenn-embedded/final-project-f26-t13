@@ -164,11 +164,11 @@ Estimates are rough planning figures. Actual task times were not recorded.
 
 | Task | Estimated time | Assigned team member | Definition of done |
 | --- | --- | --- | --- |
-| Bring up the ATmega328PB and LSM6DSO on the bench | 2 hours | Junhao Li | The MCU starts reliably on bench power, reads the IMU identity over I²C, and produces three acceleration and three gyroscope channels that respond to movement. |
+| Bring up the ATmega328PB and LSM6DSO on the bench | 1 hours | Junhao Li | The MCU starts reliably on bench power, reads the IMU identity over I²C, and produces three acceleration and three gyroscope channels that respond to movement. |
 | Configure periodic IMU acquisition | 2 hours | Junhao Li | The ATmega produces timestamped 16-bit samples for all six axes on a 20 ms schedule. A 60-second capture is saved for interval and dropped-sample checks. |
 | Bring up ATmega-to-ESP32 UART | 1 hour | Junhao Li | The ESP32 receives and parses timestamped six-axis records from the ATmega over UART at 57,600 baud (8N1). |
 | Upload six-axis batches from ESP32 to Paw Pulse | 2 hours | Yifan Ye | The ESP32 converts the readings to g and °/s and uploads a 50-sample batch over HTTPS. Paw Pulse accepts it at `/api/v1/steps`. |
-| Develop and verify the Paw Pulse dashboard | 1 hour | Yifan Ye | The dashboard displays the cloud step estimate from uploaded device data. Save a dashboard capture and record creation-to-display times against the three-second target. |
+| Develop and verify the Paw Pulse dashboard | 3 hour | Yifan Ye | The dashboard displays the cloud step estimate from uploaded device data. Save a dashboard capture and record creation-to-display times against the three-second target. |
 | Other sensors — ______ | ______ | Zheng Li | ______ |
 
 #### Proof of work
