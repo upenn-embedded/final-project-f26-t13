@@ -143,7 +143,7 @@ For the final demo, we will show the collar running end to end on a bench setup 
 The project will follow four milestones, progressing from individual module testing to complete system integration and validation. The proposed work distribution is shown below. All team members will participate in integration and testing.
 | Milestone | Functionality Achieved (Planned) | Distribution of Work |
 |---|---|---|
-| **Sprint #1** | Establish stable power and MCU operation. Test I²C communication with the IMU, temperature, GPS and PPG sensors individually. | **Yifan Ye:** power, wiring, and IMU acquisition. **Junhao Li:** ESP32 communication and dashboard verification. |
+| **Sprint #1** | Establish stable power and MCU operation. Test I²C communication with the IMU, temperature, GPS and PPG sensors individually. | **Junhao Li** — power, wiring, and IMU acquisition. **Yifan Ye** — ESP32 communication and dashboard verification. **Zheng Li** — other sensors. |
 | **Sprint #2** | Integrate sensor acquisition and basic data processing. Implement LCD pages, button input and buzzer control. | **Yifan Ye:** LCD, buttons and buzzer. **Zheng Li:** sampling, step counting and experimental heart-rate estimation. **Junhao Li:** UART telemetry and dashboard development. |
 | **Sprint #3** | Demonstrate live sensor readings on the LCD and phone dashboard. Trigger alarms using controlled or simulated inputs. | **Yifan Ye:** hardware assembly. **Zheng Li:** firmware integration and timing checks. **Junhao Li:** Wi-Fi reporting and dashboard integration. |
 | **Final Demo** | Complete the enclosure and demonstrate the full system. Present timing logs, controlled reference comparisons and battery-runtime results. | **Yifan Ye:** enclosure and power tests. **Zheng Li:** sensing and alarm validation. **Junhao Li:** dashboard validation and evidence organization. **All members:** final demonstration and report. |
@@ -153,8 +153,10 @@ The project will follow four milestones, progressing from individual module test
 #### Overall status
 
 - **Current state.** The bench prototype streams six-axis motion data through the ATmega328PB and ESP32-S3 to Paw Pulse. The live API reported a 50 Hz device stream and the dashboard showed a cloud step estimate.
+- **Other sensor progress (Zheng Li)** — ______
 - **Connection to the final goal.** The IMU provides motion input for collar step counting. The ESP32 upload path delivers those readings to the dashboard and gives the team a way to check whether new data arrive.
-- **Hardware status.** The ATmega328PB Xplained Mini, SparkFun LSM6DSO, Feather ESP32-S3, and UART level shifter are available for bench integration. Bring-up of the contact-temperature, PPG, and GPS modules is still open. Purchase status for the remaining parts and availability of spares are unconfirmed.
+- **Hardware status.** The ATmega328PB Xplained Mini, SparkFun LSM6DSO, Feather ESP32-S3, and UART level shifter are available for bench integration.
+- **Other sensor hardware (Zheng Li)** — parts available ______, working status ______, spares ______.
 
 #### Plan
 
@@ -162,22 +164,27 @@ Estimates are rough planning figures. Actual task times were not recorded.
 
 | Task | Estimated time | Assigned team member | Definition of done |
 | --- | --- | --- | --- |
-| Bring up the ATmega328PB and LSM6DSO on the bench | 2 hours | Yifan Ye | The MCU starts reliably on bench power, reads the IMU identity over I²C, and produces three acceleration and three gyroscope channels that respond to movement. |
-| Configure periodic IMU acquisition | 2 hours | Yifan Ye | The ATmega produces timestamped 16-bit samples for all six axes on a 20 ms schedule. A 60-second capture is saved for interval and dropped-sample checks. |
-| Bring up ESP32 UART and HTTPS forwarding | 3 hours | Junhao Li | The ESP32 receives six-axis records over UART at 57,600 baud (8N1), converts them to g and °/s, and Paw Pulse accepts a 50-sample batch at `/api/v1/steps`. |
-| Verify the dashboard and record timing evidence | 1 hour | Junhao Li | Save a dashboard capture and verify the live API reports device data. Record creation-to-display times against the three-second target. |
+| Bring up the ATmega328PB and LSM6DSO on the bench | 2 hours | Junhao Li | The MCU starts reliably on bench power, reads the IMU identity over I²C, and produces three acceleration and three gyroscope channels that respond to movement. |
+| Configure periodic IMU acquisition | 2 hours | Junhao Li | The ATmega produces timestamped 16-bit samples for all six axes on a 20 ms schedule. A 60-second capture is saved for interval and dropped-sample checks. |
+| Bring up ESP32 UART and HTTPS forwarding | 3 hours | Yifan Ye | The ESP32 receives six-axis records over UART at 57,600 baud (8N1), converts them to g and °/s, and Paw Pulse accepts a 50-sample batch at `/api/v1/steps`. |
+| Verify the dashboard and record timing evidence | 1 hour | Yifan Ye | Save a dashboard capture and verify the live API reports device data. Record creation-to-display times against the three-second target. |
+| Other sensors — ______ | ______ | Zheng Li | ______ |
 
 #### Proof of work
 
 - The ATmega acquisition program compiled with MPLAB XC8, and the Feather ESP32-S3 forwarding program compiled with the Arduino ESP32 toolchain.
 - The dashboard capture shows the device-input session at 50 Hz and a cloud estimate of 91 steps. The count awaits comparison against a video reference. [Sprint 1 dashboard capture](validation/sprint-1/dashboard.png)
 - The live endpoint exposes the current session and its declared sample rate. [Paw Pulse dashboard](https://paw-pulse-t13.appreciativecalf8.chatgpt.site/) · [Live step API](https://paw-pulse-t13.appreciativecalf8.chatgpt.site/api/v1/steps)
+- **Other sensor evidence (Zheng Li)** — ______
 
 #### Reflection and adjustments
 
 The first firmware draft used Arduino libraries, so it failed to compile in the MPLAB XC8 project. The ATmega code was moved to register-level C and adjusted for the LSM6DSO available on the bench. The original per-second step summary did not contain the six-axis samples needed by the cloud counter, so the prototype switched to sending raw samples in one-second batches.
 
-Sprint 1 focused on getting that motion path through to the dashboard. The 60-second interval and dropped-sample capture (HRS-05 and SRS-01), the creation-to-display timing check (SRS-05), and individual bring-up of temperature, PPG, and GPS are still open.
+Sprint 1 focused on getting that motion path through to the dashboard. The 60-second interval and dropped-sample capture (HRS-05 and SRS-01), and the creation-to-display timing check (SRS-05) are still open.
+
+- **Other sensor challenges and adjustments (Zheng Li)** — ______
+- **Other sensor follow-up and actual time (Zheng Li)** — ______
 
 ## MVP Demo
 
