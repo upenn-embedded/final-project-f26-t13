@@ -143,7 +143,7 @@ For the final demo, we will show the collar running end to end on a bench setup 
 The project will follow four milestones, progressing from individual module testing to complete system integration and validation. The proposed work distribution is shown below. All team members will participate in integration and testing.
 | Milestone | Functionality Achieved (Planned) | Distribution of Work |
 |---|---|---|
-| **Sprint #1** | Establish stable power and MCU operation. Test I²C communication with the IMU, temperature, GPS and PPG sensors individually. | **Junhao Li** — power, wiring, and IMU acquisition. **Yifan Ye** — ESP32 communication and dashboard verification. **Zheng Li** — other sensors. |
+| **Sprint #1** | Establish stable power and MCU operation. Test I²C communication with the IMU, temperature, GPS and PPG sensors individually. | **Junhao Li** — power, wiring, IMU acquisition, and ATmega-to-ESP32 UART. **Yifan Ye** — Paw Pulse website and ESP32-to-website uploads. **Zheng Li** — other sensors. |
 | **Sprint #2** | Integrate sensor acquisition and basic data processing. Implement LCD pages, button input and buzzer control. | **Yifan Ye:** LCD, buttons and buzzer. **Zheng Li:** sampling, step counting and experimental heart-rate estimation. **Junhao Li:** UART telemetry and dashboard development. |
 | **Sprint #3** | Demonstrate live sensor readings on the LCD and phone dashboard. Trigger alarms using controlled or simulated inputs. | **Yifan Ye:** hardware assembly. **Zheng Li:** firmware integration and timing checks. **Junhao Li:** Wi-Fi reporting and dashboard integration. |
 | **Final Demo** | Complete the enclosure and demonstrate the full system. Present timing logs, controlled reference comparisons and battery-runtime results. | **Yifan Ye:** enclosure and power tests. **Zheng Li:** sensing and alarm validation. **Junhao Li:** dashboard validation and evidence organization. **All members:** final demonstration and report. |
@@ -166,8 +166,9 @@ Estimates are rough planning figures. Actual task times were not recorded.
 | --- | --- | --- | --- |
 | Bring up the ATmega328PB and LSM6DSO on the bench | 2 hours | Junhao Li | The MCU starts reliably on bench power, reads the IMU identity over I²C, and produces three acceleration and three gyroscope channels that respond to movement. |
 | Configure periodic IMU acquisition | 2 hours | Junhao Li | The ATmega produces timestamped 16-bit samples for all six axes on a 20 ms schedule. A 60-second capture is saved for interval and dropped-sample checks. |
-| Bring up ESP32 UART and HTTPS forwarding | 3 hours | Yifan Ye | The ESP32 receives six-axis records over UART at 57,600 baud (8N1), converts them to g and °/s, and Paw Pulse accepts a 50-sample batch at `/api/v1/steps`. |
-| Verify the dashboard and record timing evidence | 1 hour | Yifan Ye | Save a dashboard capture and verify the live API reports device data. Record creation-to-display times against the three-second target. |
+| Bring up ATmega-to-ESP32 UART | 1 hour | Junhao Li | The ESP32 receives and parses timestamped six-axis records from the ATmega over UART at 57,600 baud (8N1). |
+| Upload six-axis batches from ESP32 to Paw Pulse | 2 hours | Yifan Ye | The ESP32 converts the readings to g and °/s and uploads a 50-sample batch over HTTPS. Paw Pulse accepts it at `/api/v1/steps`. |
+| Develop and verify the Paw Pulse dashboard | 1 hour | Yifan Ye | The dashboard displays the cloud step estimate from uploaded device data. Save a dashboard capture and record creation-to-display times against the three-second target. |
 | Other sensors — ______ | ______ | Zheng Li | ______ |
 
 #### Proof of work
