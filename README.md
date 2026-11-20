@@ -262,9 +262,13 @@ Sprint 1 focused on getting that motion path through to the dashboard. The 60-se
 
 #### Progress over the past week
 
-- **End-to-end sensor telemetry demonstrated.** The ATmega328PB reads the LSM6DSO IMU, TMP117 contact temperature sensor, and DFRobot SEN0344 heart-rate module over I²C. It sends the readings over UART to the Feather ESP32-S3, which uploads them over Wi-Fi and HTTPS to Paw Pulse. The dashboard displayed **302 cumulative estimated steps**, **101 BPM**, and **21.6 °C** contact temperature. BPM was intermittent during testing. The GPS acquired a fix outdoors. [TMP117 and BPM recovery commit](https://github.com/upenn-embedded/final-project-f26-t13/commit/1c1e9e2)
+- **End-to-end sensor telemetry demonstrated.** The ATmega328PB reads the LSM6DSO IMU, TMP117 contact temperature sensor, and DFRobot SEN0344 heart-rate module over I²C. It sends the readings over UART to the Feather ESP32-S3, which uploads them over Wi-Fi and HTTPS to Paw Pulse. The dashboard displayed **302 cumulative estimated steps**, **101 BPM**, and **21.6 °C** contact temperature. BPM was intermittent during earlier tests. The GPS acquired a fix outdoors. [TMP117 and BPM recovery commit](https://github.com/upenn-embedded/final-project-f26-t13/commit/1c1e9e2)
 - **Step counting algorithm.** The new cloud counter band-passes the acceleration magnitude (0.5–5 Hz), detects peaks with an adaptive threshold, and starts counting after four evenly spaced peaks instead of eight. It no longer restarts on one missed or extra peak, and it ignores small fast motions like panting. The dashboard displays the cloud-stored cumulative step total across device sessions. [Step storage commit](https://github.com/upenn-embedded/final-project-f26-t13/commit/0f33c15)
-- **Prototype assembly.** The team soldered modules for the prototype. LIZHENG TODO...
+- **Prototype assembly.** The team soldered modules for the prototype. Zheng Li designed a three-layer enclosure in FreeCAD with overall dimensions of **6 × 8 × 4 cm**, sized to accommodate the breadboard, battery pack, and ATmega328PB development board. He also revised the heart-rate acquisition code and achieved stable BPM uploads through the ESP32 to the cloud.
+
+  <img src="validation/sprint-2/enclosure-assembled-cad.png" alt="FreeCAD assembled view of the three-layer 6 by 8 by 4 cm prototype enclosure" width="640">
+
+  <img src="validation/sprint-2/enclosure-exploded-cad.png" alt="FreeCAD exploded view showing the three enclosure layers and internal component layout" width="640">
 
 | Requirement checked | Bench result | Remaining verification |
 | --- | --- | --- |
@@ -277,7 +281,7 @@ Sprint 1 focused on getting that motion path through to the dashboard. The 60-se
 
 The USB-powered bench prototype sends motion, heart rate, and contact temperature from the collar electronics to the dashboard. This establishes the core sensing and reporting path for the wearable demo. The standalone power module is assembled and ready for integration. It has yet to power the prototype under load, so rail stability and runtime remain open. The team has the controller, Feather, sensor boards, and power module on hand. Spare inventory has yet to be confirmed.
 
-We prioritized sensor-to-dashboard integration and the step total following the bench tests. GPS coordinates on the dashboard, continuous BPM, and step-count accuracy still need verification. LCD, buttons, and buzzer integration moved to the next sprint.
+We prioritized sensor-to-dashboard integration and the step total following the bench tests. GPS coordinates on the dashboard, BPM accuracy against a reference, and step-count accuracy still need verification. LCD, buttons, and buzzer integration moved to the next sprint.
 
 <img src="validation/sprint-2/bench-prototype.jpg" alt="Sprint 2 bench prototype with the ATmega328PB, ESP32-S3, breadboard and sensor breakouts" width="440">
 
