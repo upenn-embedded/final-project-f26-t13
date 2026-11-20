@@ -11,7 +11,10 @@ bool imu_read(int16_t accel[3], int16_t gyro[3]);
 
 bool temp_init(void);
 
-/* After the first conversion, return BMP280 temperature in hundredths of a degree Celsius. */
+/* Configured TMP117 seven-bit address, or zero if initialization failed. */
+uint8_t temp_i2c_address(void);
+
+/* Wait at least 200 ms after init; return TMP117 temperature in 0.01 degree C. */
 bool temp_read(int16_t *centi_c);
 
 #endif

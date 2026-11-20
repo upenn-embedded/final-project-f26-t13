@@ -8,6 +8,13 @@
 #define I2C_HZ 100000UL
 #define I2C_TIMEOUT_MS 5UL
 
+static uint16_t last_error;
+
+uint16_t i2c_last_error(void)
+{
+    return last_error;
+}
+
 void i2c_init(void)
 {
     TWCR0 = 0;
@@ -25,11 +32,21 @@ static bool wait_status(uint8_t expected)
 
     while (!(TWCR0 & _BV(TWINT))) {
         if (millis() - start >= I2C_TIMEOUT_MS) {
+            if (!last_error) {
+                last_error = 0x100u | expected;
+            }
             i2c_init();
             return false;
         }
     }
-    return (TWSR0 & 0xF8) == expected;
+    uint8_t actual = TWSR0 & 0xF8;
+    if (actual != expected) {
+        if (!last_error) {
+            last_error = 0x200u | actual;
+        }
+        return false;
+    }
+    return true;
 }
 
 static bool stop(void)
@@ -39,6 +56,9 @@ static bool stop(void)
 
     while (TWCR0 & _BV(TWSTO)) {
         if (millis() - start >= I2C_TIMEOUT_MS) {
+            if (!last_error) {
+                last_error = 0x300u;
+            }
             i2c_init();
             return false;
         }
@@ -107,16 +127,19 @@ static bool read_register(uint8_t address, uint8_t reg, uint8_t *data,
 
 bool i2c_read(uint8_t address, uint8_t reg, uint8_t *data, uint8_t count)
 {
+    last_error = 0;
     return read_register(address, reg, data, count, false);
 }
 
 bool i2c_read_with_stop(uint8_t address, uint8_t reg, uint8_t *data, uint8_t count)
 {
+    last_error = 0;
     return read_register(address, reg, data, count, true);
 }
 
 bool i2c_write_bytes(uint8_t address, uint8_t reg, const uint8_t *data, uint8_t count)
 {
+    last_error = 0;
     if (!start_transfer(address << 1, false) ||
         !send_byte(reg, TW_MT_DATA_ACK)) {
         return abort_transfer();

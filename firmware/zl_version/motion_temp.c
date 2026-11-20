@@ -25,37 +25,20 @@ enum {
     LSM6DSO_OUTX_L_G = 0x22,
     LSM6DSO_I3C_DISABLE = 0x02,
 
-    BMP280_ADDRESS_LOW = 0x76,
-    BMP280_ID_REG = 0xD0,
-    BMP280_ID = 0x58,
-    BMP280_RESET_REG = 0xE0,
-    BMP280_STATUS_REG = 0xF3,
-    BMP280_NVM_BUSY = 0x01,
-    BMP280_CTRL_MEAS = 0xF4,
-    BMP280_TEMP_NORMAL = 0x23,
-    BMP280_CONFIG = 0xF5,
-    BMP280_DIG_T1 = 0x88,
-    BMP280_TEMP_MSB = 0xFA,
+    TMP117_ADDRESS_LOW = 0x48,
+    TMP117_ID_REG = 0x0F,
+    TMP117_ID = 0x0117,
+    TMP117_ID_MASK = 0x0FFF,
+    TMP117_CONFIG_REG = 0x01,
+    TMP117_CONFIG = 0x00A0, /* Continuous, 125 ms cycle, eight averaged conversions. */
+    TMP117_CONFIG_MASK = 0x0FFE, /* Ignore read-only flags and reserved bit zero. */
+    TMP117_TEMP_REG = 0x00,
+    TMP117_NO_CONVERSION = 0x8000,
 };
 
 static uint8_t imu_address;
 static uint8_t imu_id;
 static uint8_t temp_address;
-static uint16_t dig_t1;
-static int16_t dig_t2;
-static int16_t dig_t3;
-
-static uint8_t find_device(uint8_t low_address, uint8_t reg, uint8_t expected_id)
-{
-    for (uint8_t offset = 0; offset < 2; ++offset) {
-        uint8_t address = (uint8_t)(low_address + offset);
-        uint8_t id;
-        if (i2c_read(address, reg, &id, 1) && id == expected_id) {
-            return address;
-        }
-    }
-    return 0;
-}
 
 static uint16_t read_u16_le(const uint8_t *bytes)
 {
@@ -129,80 +112,54 @@ bool imu_read(int16_t accel[3], int16_t gyro[3])
     return true;
 }
 
-static bool bmp280_wait_for_calibration(uint8_t address)
+static bool tmp117_read_word(uint8_t address, uint8_t reg, uint16_t *word)
 {
-    _delay_ms(2);
-    for (uint8_t attempt = 0; attempt < 5; ++attempt) {
-        uint8_t status;
-        if (i2c_read(address, BMP280_STATUS_REG, &status, 1) &&
-            !(status & BMP280_NVM_BUSY)) {
-            return true;
-        }
-        _delay_ms(1);
+    uint8_t bytes[2];
+    if (!i2c_read(address, reg, bytes, sizeof bytes)) {
+        return false;
     }
-    return false;
+    *word = ((uint16_t)bytes[0] << 8) | bytes[1];
+    return true;
 }
 
 bool temp_init(void)
 {
     temp_address = 0;
-    uint8_t address = find_device(BMP280_ADDRESS_LOW, BMP280_ID_REG, BMP280_ID);
-    uint8_t calibration[6];
-
-    /* Reset puts the device in sleep so the config register accepts writes. */
-    if (!address ||
-        !i2c_write(address, BMP280_RESET_REG, 0xB6) ||
-        !bmp280_wait_for_calibration(address) ||
-        !i2c_read(address, BMP280_DIG_T1, calibration, sizeof calibration)) {
-        return false;
+    /* Writes are ignored during the TMP117's approximately 1.5 ms power-up. */
+    _delay_ms(2);
+    for (uint8_t offset = 0; offset < 4; ++offset) {
+        uint8_t address = TMP117_ADDRESS_LOW + offset;
+        uint16_t id, config;
+        const uint8_t settings[] = {TMP117_CONFIG >> 8, TMP117_CONFIG & 0xFF};
+        if (!tmp117_read_word(address, TMP117_ID_REG, &id) ||
+            (id & TMP117_ID_MASK) != TMP117_ID ||
+            !i2c_write_bytes(address, TMP117_CONFIG_REG, settings, sizeof settings) ||
+            !tmp117_read_word(address, TMP117_CONFIG_REG, &config) ||
+            (config & TMP117_CONFIG_MASK) != TMP117_CONFIG) {
+            continue;
+        }
+        temp_address = address;
+        return true;
     }
-
-    dig_t1 = read_u16_le(&calibration[0]);
-    dig_t2 = read_i16_le(&calibration[2]);
-    dig_t3 = read_i16_le(&calibration[4]);
-
-    if (dig_t1 == 0 || dig_t1 == UINT16_MAX ||
-        !i2c_write(address, BMP280_CONFIG, 0x20) ||     /* 62.5 ms standby, filter off */
-        !i2c_write(address, BMP280_CTRL_MEAS, BMP280_TEMP_NORMAL)) { /* Temperature ×1, pressure skipped */
-        return false;
-    }
-
-    temp_address = address;
-    return true;
+    return false;
 }
 
-static int32_t bmp280_compensate_temperature(uint32_t raw)
+uint8_t temp_i2c_address(void)
 {
-    /* Bosch datasheet §3.11.3. Widen products for the full ADC and trim ranges. */
-    int32_t delta = (int32_t)(raw >> 3) - 2L * dig_t1;
-    int32_t linear = (int32_t)(((int64_t)delta * dig_t2) >> 11);
-    int32_t offset = (int32_t)(raw >> 4) - dig_t1;
-    int32_t quadratic = (int32_t)(((((int64_t)offset * offset) >> 12) * dig_t3) >> 14);
-    return ((linear + quadratic) * 5L + 128L) >> 8;
+    return temp_address;
 }
 
 bool temp_read(int16_t *centi_c)
 {
-    uint8_t bytes[3];
-    if (!temp_address || !i2c_read(temp_address, BMP280_TEMP_MSB, bytes, sizeof bytes)) {
+    uint16_t word;
+    if (!temp_address || !tmp117_read_word(temp_address, TMP117_TEMP_REG, &word) ||
+        word == TMP117_NO_CONVERSION) {
         return false;
     }
 
-    uint32_t raw = ((uint32_t)bytes[0] << 12) | ((uint32_t)bytes[1] << 4) | (bytes[2] >> 4);
-    if (raw == 0x80000UL) {
-        /* A valid conversion can equal the reset value. Check the mode in that case. */
-        uint8_t ctrl_meas;
-        if (!i2c_read(temp_address, BMP280_CTRL_MEAS, &ctrl_meas, 1) ||
-            ctrl_meas != BMP280_TEMP_NORMAL) {
-            return false;
-        }
-    }
-
-    int32_t compensated = bmp280_compensate_temperature(raw);
-    if (compensated < INT16_MIN || compensated > INT16_MAX) {
-        return false;
-    }
-
-    *centi_c = (int16_t)compensated;
+    /* Big-endian signed result, 1/128 degree C per count. Round to 0.01 C. */
+    int32_t raw = word > INT16_MAX ? (int32_t)word - 65536L : (int32_t)word;
+    int32_t scaled = raw * 100L;
+    *centi_c = (int16_t)((scaled + (scaled < 0 ? -64 : 64)) / 128L);
     return true;
 }

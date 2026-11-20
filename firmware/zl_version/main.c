@@ -11,7 +11,8 @@
 #define HEART_POLL_MS 1000UL
 #define FRAME_MS 200UL
 #define RETRY_MS 1000UL
-#define SENSOR_SETTLE_MS 50UL
+#define IMU_SETTLE_MS 50UL
+#define TEMP_SETTLE_MS 200UL
 
 typedef struct {
     bool online;
@@ -60,6 +61,14 @@ static void uart_unsigned(uint32_t value)
     }
 }
 
+static void uart_hex_byte(uint8_t value)
+{
+    uint8_t high = value >> 4;
+    uint8_t low = value & 0x0F;
+    uart_char(high < 10 ? '0' + high : 'A' + high - 10);
+    uart_char(low < 10 ? '0' + low : 'A' + low - 10);
+}
+
 static void uart_fixed(int32_t value, uint16_t scale)
 {
     if (value < 0) {
@@ -79,19 +88,59 @@ static void uart_fixed(int32_t value, uint16_t scale)
     }
 }
 
+static void report_heart_status(void)
+{
+    static bool reported;
+    static heart_state_t previous_state;
+    static uint16_t previous_error;
+    heart_status_t status = heart_status();
+    if (reported && status.state == previous_state && status.i2c_error == previous_error) {
+        return;
+    }
+    reported = true;
+    previous_state = status.state;
+    previous_error = status.i2c_error;
+
+    uart_flash(PSTR("# HEART ms="));
+    uart_unsigned(millis());
+    switch (status.state) {
+    case HEART_STARTING:
+        uart_flash(PSTR(" START_ACK\r\n"));
+        break;
+    case HEART_VALID:
+        uart_flash(PSTR(" READ_OK BPM_VALID\r\n"));
+        break;
+    case HEART_NO_RESULT:
+        uart_flash(PSTR(" READ_OK BPM_UNAVAILABLE raw=0\r\n"));
+        break;
+    case HEART_INVALID_DATA:
+        uart_flash(PSTR(" READ_OK INVALID_BPM raw="));
+        uart_unsigned(status.raw_bpm);
+        uart_flash(PSTR("\r\n"));
+        break;
+    case HEART_START_ERROR:
+    case HEART_READ_ERROR:
+        uart_flash(status.state == HEART_START_ERROR ?
+                   PSTR(" START_I2C_ERROR=") : PSTR(" READ_I2C_ERROR="));
+        uart_unsigned(status.i2c_error);
+        uart_flash(PSTR("\r\n"));
+        break;
+    }
+}
+
 static bool due(uint32_t now, uint32_t deadline)
 {
     return (int32_t)(now - deadline) >= 0;
 }
 
-static void try_sensor(sensor_state_t *sensor, bool (*init)(void))
+static void try_sensor(sensor_state_t *sensor, bool (*init)(void), uint32_t settle_ms)
 {
     uint32_t now = millis();
     if (!sensor->online && due(now, sensor->retry_ms)) {
         sensor->online = init();
         now = millis();
         sensor->retry_ms = now + RETRY_MS;
-        sensor->ready_ms = now + SENSOR_SETTLE_MS;
+        sensor->ready_ms = now + settle_ms;
     }
 }
 
@@ -161,18 +210,28 @@ int main(void)
     i2c_init();
     sei();
 
-    try_sensor(&imu, imu_init);
-    try_sensor(&temp, temp_init);
-    try_sensor(&heart, heart_init);
+    try_sensor(&imu, imu_init, IMU_SETTLE_MS);
+    try_sensor(&temp, temp_init, TEMP_SETTLE_MS);
+    try_sensor(&heart, heart_init, 0);
+
+    uart_flash(PSTR("# TEMP TMP117 "));
+    if (temp.online) {
+        uart_flash(PSTR("OK addr=0x"));
+        uart_hex_byte(temp_i2c_address());
+        uart_flash(PSTR("\r\n"));
+    } else {
+        uart_flash(PSTR("NOT_FOUND_OR_CONFIG_ERROR scan=0x48-0x4B\r\n"));
+    }
+    report_heart_status();
 
     uart_flash(PSTR("ms,ax_g,ay_g,az_g,gx_dps,gy_dps,gz_dps,bpm,temp_c\r\n"));
     uint32_t next_frame = millis() + FRAME_MS;
     uint32_t next_poll = millis();
 
     for (;;) {
-        try_sensor(&imu, imu_init);
-        try_sensor(&temp, temp_init);
-        try_sensor(&heart, heart_init);
+        try_sensor(&imu, imu_init, IMU_SETTLE_MS);
+        try_sensor(&temp, temp_init, TEMP_SETTLE_MS);
+        try_sensor(&heart, heart_init, 0);
 
         uint32_t now = millis();
         if (due(now, next_poll)) {
@@ -181,6 +240,7 @@ int main(void)
                 mark_offline(&heart);
             }
         }
+        report_heart_status();
 
         now = millis();
         if (due(now, next_frame)) {
