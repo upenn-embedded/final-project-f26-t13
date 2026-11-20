@@ -15,7 +15,7 @@
 
 **GitHub Pages Website URL:** TBD (for final submission)
 
-**Live Dashboard URL:** [Paw Pulse](https://paw-pulse-t13.appreciativecalf8.chatgpt.site)
+**Live Dashboard URL:** [Paw Pulse](https://pawpulse.brynniiee102.com)
 
 ## Final Project Proposal
 
@@ -185,7 +185,7 @@ Estimates are rough planning figures. Actual task times were not recorded.
 
 #### Website, ESP32 communication and cloud processing — Yifan Ye
 
-**Completed functions.** The ESP32 now uploads live IMU data to the [Paw Pulse website](https://paw-pulse-t13.appreciativecalf8.chatgpt.site/). The dashboard displays device connectivity, the 50 Hz IMU stream, estimated session steps, and a behavior timeline. The supplied captures show 68 estimated steps and successful telemetry, step-processing, and behavior-inference requests.
+**Completed functions.** The ESP32 now uploads live IMU data to the [Paw Pulse website](https://pawpulse.brynniiee102.com/). The dashboard displays device connectivity, the 50 Hz IMU stream, estimated session steps, and a behavior timeline. The supplied captures show 68 estimated steps and successful telemetry, step-processing, and behavior-inference requests.
 
 **Connection and API path.** The IMU connects to the ATmega328PB over I²C. The ATmega forwards six-axis readings over UART through a voltage-level shifter to the Feather ESP32-S3. The ESP32 joins Wi-Fi, converts readings to g and degrees/second, and sends JSON to the website over authenticated HTTPS.
 
@@ -371,6 +371,6 @@ HRS-05's proposal refers to an initial validated animal, while the final demo pl
 ## References
 
 - [MVP validation record](docs/MVP_VALIDATION.md)
-- [Paw Pulse live dashboard](https://paw-pulse-t13.appreciativecalf8.chatgpt.site)
+- [Paw Pulse live dashboard](https://pawpulse.brynniiee102.com)
 - [Microchip ATmega328PB data sheet](https://ww1.microchip.com/downloads/en/DeviceDoc/40001906C.pdf)
 - [Adafruit Feather ESP32-S3 pinouts](https://learn.adafruit.com/adafruit-esp32-s3-feather/pinouts)
