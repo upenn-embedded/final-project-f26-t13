@@ -23,13 +23,25 @@ function retry(row: BatchRow, hash: string): StepSnapshot & { duplicate: true } 
   return { ...JSON.parse(row.result_json), duplicate: true };
 }
 export async function readStepCounter() {
-  const row = await database().prepare(`SELECT * FROM paw_step_sessions WHERE device_id=? AND result_json IS NOT NULL
-    ORDER BY CASE WHEN source='device' THEN 1 ELSE 0 END DESC, created_at DESC, rowid DESC LIMIT 1`).bind(DEVICE_ID).first<SessionRow>();
+  // Each session stores its final count. Summing those rows includes older
+  // measurements once and remains correct after a retry or batch history pruning.
+  const row = await database().prepare(`WITH
+    totals AS (
+      SELECT COALESCE(SUM(json_extract(result_json, '$.totalSteps')), 0) AS lifetime_steps
+      FROM paw_step_sessions WHERE device_id=? AND source='device' AND result_json IS NOT NULL
+    ),
+    latest AS (
+      SELECT * FROM paw_step_sessions WHERE device_id=? AND result_json IS NOT NULL
+      ORDER BY CASE WHEN source='device' THEN 1 ELSE 0 END DESC, created_at DESC, rowid DESC LIMIT 1
+    )
+    SELECT totals.lifetime_steps, latest.* FROM totals LEFT JOIN latest ON 1=1`)
+    .bind(DEVICE_ID, DEVICE_ID).first<(SessionRow | Record<keyof SessionRow, null>) & { lifetime_steps: number }>();
   return {
+    lifetimeSteps: row?.lifetime_steps ?? 0,
     algorithmVersion: STEP_ALGORITHM_VERSION, experimental: true,
     sampling: { minHz: 25, maxHz: 200, recommendedHz: 50 },
     latest: row?.result_json ? JSON.parse(row.result_json) as StepSnapshot : null,
-    session: row ? { id: row.session_id, source: row.source, lastSeq: row.last_seq, sampleRateHz: row.sample_rate_hz, createdAt: row.created_at, updatedAt: row.updated_at } : null,
+    session: row?.result_json ? { id: row.session_id, source: row.source, lastSeq: row.last_seq, sampleRateHz: row.sample_rate_hz, createdAt: row.created_at, updatedAt: row.updated_at } : null,
   };
 }
 export async function acceptStepBatch(input: StepBatch) {
@@ -49,6 +61,15 @@ export async function acceptStepBatch(input: StepBatch) {
     throw new ApiError(409, "step_time_gap", "Batches must be contiguous on the sampling clock. Start a new session after lost samples.");
   }
   const state = row ? JSON.parse(row.state_json) : createStepState(input.sampleRateHz);
+  // Preserve saved counts and filter history when returning to v1. Discard
+  // only gait candidates and partial crossings captured under the v2 rules.
+  if (state.algorithmVersion === "paw-dsp-2" && STEP_ALGORITHM_VERSION === "paw-dsp-1") {
+    Object.assign(state, {
+      algorithmVersion: STEP_ALGORITHM_VERSION, threshold: Math.max(0.025, state.threshold),
+      phase: 0, peakValue: 0, peakIndex: 0, crossingIndex: null, candidates: [],
+      confirmed: false, lastCandidate: null, lastPeriodicity: 0,
+    });
+  }
   if (state.algorithmVersion !== STEP_ALGORITHM_VERSION) throw new ApiError(409, "step_algorithm_changed", "The step algorithm was updated. Start a new session.");
   const output = processStepBatch(input.samples, input.sampleRateHz, state);
   const now = new Date().toISOString();

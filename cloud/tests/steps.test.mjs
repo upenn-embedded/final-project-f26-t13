@@ -38,6 +38,16 @@ test("rhythmic gait counts events, confirms pending events and estimates cadence
   assert.ok(result.quality.periodicity > 0.8);
 });
 
+test("smaller secondary peaks do not erase a regular gait", () => {
+  const rows = Array.from({ length: 750 }, (_, index) => {
+    const phase = 2 * Math.PI * index / 50;
+    return [0, 0, 1 + 0.04 * Math.sin(phase) + 0.055 * Math.sin(4 * phase), 0, 0, 0];
+  });
+  const { result } = stream(rows, 50, 200);
+  assert.ok(result.totalSteps >= 13 && result.totalSteps <= 15, `15 gait cycles; got ${result.totalSteps}`);
+  assert.equal(result.status, "counting");
+});
+
 test("isolated impacts and very short bursts do not increment the counter", () => {
   const rows = Array.from({ length: 1500 }, () => [0, 0, 1, 0, 0, 0]);
   for (const start of [100, 700, 1200]) {

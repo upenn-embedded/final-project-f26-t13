@@ -10,6 +10,7 @@ type Snapshot = {
   status: "warming_up" | "counting" | "no_periodic_gait" | "motion_rejected";
   reasons: string[]; algorithmVersion: string; experimental: true; created_at: string;
 };
+type StepCounter = { lifetimeSteps: number; latest: Snapshot | null };
 type Access = { canManage: boolean; signedIn: boolean; signInPath: string };
 type Trace = { samples: number[][]; timestampsMs: number[] | null; declaredHz: number | null };
 const CHANNELS = ["ax", "ay", "az", "gx", "gy", "gz"];
@@ -65,7 +66,9 @@ function downloadTemplate() {
 
 export default function StepLabPage() {
   const [access, setAccess] = useState<Access>({ canManage: false, signedIn: false, signInPath: "/signin-with-chatgpt?return_to=%2Fsteps" });
-  const [result, setResult] = useState<Snapshot | null>(null);
+  const [liveCounter, setLiveCounter] = useState<StepCounter | null>(null);
+  const [replayResult, setReplayResult] = useState<Snapshot | null>(null);
+  const result = replayResult ?? liveCounter?.latest ?? null;
   const [trace, setTrace] = useState<Trace | null>(null);
   const [fileName, setFileName] = useState("");
   const [rate, setRate] = useState(50);
@@ -79,11 +82,30 @@ export default function StepLabPage() {
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/v1/access", { cache: "no-store", signal: controller.signal }).then(r => r.ok ? r.json() : null).then(value => { if (value) setAccess({ ...(value as Access), signInPath: "/signin-with-chatgpt?return_to=%2Fsteps" }); }).catch(() => {});
-    fetch("/api/v1/steps", { cache: "no-store", signal: controller.signal }).then(async r => {
-      if (!r.ok) throw new Error(`Step counter status could not be loaded (${r.status}).`);
-      return r.json() as Promise<{ latest: Snapshot | null }>;
-    }).then(value => setResult(value.latest ?? null)).catch(cause => { if (cause.name !== "AbortError") setLoadError(cause.message); });
-    return () => controller.abort();
+    let pending = false;
+    async function refresh() {
+      if (pending || document.hidden) return;
+      pending = true;
+      try {
+        const response = await fetch("/api/v1/steps", { cache: "no-store", signal: controller.signal });
+        if (!response.ok) throw new Error(`Step counter status could not be loaded (${response.status}).`);
+        const counter: StepCounter = await response.json();
+        setLiveCounter(counter);
+        setLoadError("");
+      } catch (cause) {
+        if (!controller.signal.aborted) setLoadError(cause instanceof Error ? cause.message : "Step counter status could not be loaded.");
+      } finally {
+        pending = false;
+      }
+    }
+    void refresh();
+    const timer = setInterval(() => void refresh(), 4000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, []);
 
   async function selectFile(event: ChangeEvent<HTMLInputElement>) {
@@ -120,7 +142,7 @@ export default function StepLabPage() {
         });
         const value = await response.json() as Snapshot & { message?: string; error?: string | { message?: string } };
         if (!response.ok) throw new Error(value.message || (typeof value.error === "object" ? value.error.message : value.error) || `Analysis failed (${response.status}).`);
-        setResult(value); setBatches(previous => [...previous, value]); offset = end; seq++; setProgress(Math.round(offset / count * 100));
+        setReplayResult(value); setBatches(previous => [...previous, value]); offset = end; seq++; setProgress(Math.round(offset / count * 100));
       }
     } catch (cause) { setError(cause instanceof Error ? cause.message : "The recording could not be analyzed. Partial results are retained under this replay session."); }
     finally { setBusy(false); }
@@ -130,6 +152,11 @@ export default function StepLabPage() {
   return <main className="step-lab-shell"><div className="step-lab-wrap">
     <header className="step-lab-header"><a href="/"><ArrowLeft size={15}/>Paw Pulse dashboard</a><span><PawPrint size={14}/>STEP ANALYSIS</span></header>
     <section className="step-lab-intro"><div className="eyebrow">RAW IMU RECORDING</div><h1>IMU step counting</h1><p>Upload an IMU recording to calculate session steps and cadence. Results include counting status and rejected-motion checks.</p><div className="step-lab-chips"><span>6-axis collar IMU</span><span>50 Hz recommended</span><span>State retained across batches</span></div></section>
+    <section className="step-lab-card" aria-labelledby="saved-steps-title">
+      <h2 id="saved-steps-title">Saved collar steps</h2>
+      <div className="step-result-value">{liveCounter?.lifetimeSteps.toLocaleString() ?? "—"}<span>estimated total steps</span></div>
+      <p className="step-lab-muted">Total across device sessions. Each recording below has its own count.</p>
+    </section>
     {!access.canManage&&<div className="step-lab-notice"><ShieldCheck size={18}/><span>Everyone can view saved results. Cloud analysis is restricted to the owner.</span><a href={access.signInPath} target="_top">Owner sign in<ArrowUpRight size={13}/></a></div>}
     {(error||loadError)&&<div className="step-lab-error" role="alert">{error||loadError}</div>}
     <div className="step-lab-grid"><section className="step-lab-card"><div className="step-lab-section"><span>01</span><div className="eyebrow">YOUR RECORDING</div></div><h2>Upload IMU recording</h2><p className="step-lab-muted">Use consecutive samples with acceleration in <strong>g</strong>, gravity retained, and gyroscope in <strong>degrees/second</strong>. A 20–30 second recording is a useful starting point.</p>
