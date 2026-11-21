@@ -48,6 +48,7 @@ test("same batch retries return the original count without advancing session",as
   const db=setup();
   const a=await store.acceptStepBatch(frame());
   const b=await store.acceptStepBatch(frame());
+  assert.equal((await store.readStepCounter()).lifetimeSteps, a.totalSteps);
   assert.equal(a.duplicate,false);assert.equal(b.duplicate,true);
   assert.equal(a.totalSteps,b.totalSteps);
   assert.equal((await store.readStepCounter()).session.lastSeq,0);
@@ -67,12 +68,37 @@ test("lost samples, skipped sequence, rate and source changes cannot silently jo
 });
 test("a new session resets DSP state and a simulation cannot replace device results",async()=>{
   const db=setup();
-  await store.acceptStepBatch(frame());
+  assert.equal((await store.readStepCounter()).lifetimeSteps, 0);
+  const previous=await store.acceptStepBatch(frame());
+  assert.ok(previous.totalSteps>0);
   const demo=await store.acceptStepBatch(frame({session_id:"demo-1",source:"simulation"}));
   assert.equal(demo.sampleCount,250);
   const current=await store.readStepCounter();
   assert.equal(current.latest.source,"device");assert.equal(current.session.id,"dog-1");
   const fresh=await store.acceptStepBatch(frame({session_id:"dog-2",samples:Array.from({length:250},()=>[0,0,1,0,0,0])}));
-  assert.equal(fresh.totalSteps,0);assert.equal((await store.readStepCounter()).session.id,"dog-2");
+  assert.equal(fresh.totalSteps,0);
+  const restarted=await store.readStepCounter();
+  assert.equal(restarted.session.id,"dog-2");
+  assert.equal(restarted.lifetimeSteps,previous.totalSteps);
+  const next=await store.acceptStepBatch(frame({session_id:"dog-3"}));
+  db.exec("DELETE FROM paw_step_batches");
+  assert.equal((await store.readStepCounter()).lifetimeSteps,previous.totalSteps+next.totalSteps);
+  db.close();
+});
+
+test("restored gait rules continue a v2 session without losing or duplicating steps",async()=>{
+  const db=setup();
+  const before=await store.acceptStepBatch(frame());
+  db.exec(`UPDATE paw_step_sessions SET
+    state_json=json_set(state_json,'$.algorithmVersion','paw-dsp-2'),
+    result_json=json_set(result_json,'$.algorithmVersion','paw-dsp-2')`);
+  const batch=frame({seq:1,start_time_ms:5000});
+  const after=await store.acceptStepBatch(batch);
+  assert.equal(after.algorithmVersion,"paw-dsp-1");
+  assert.ok(after.addedSteps>0);
+  assert.equal(after.sampleCount,500);
+  assert.equal(after.totalSteps,before.totalSteps+after.addedSteps);
+  assert.equal((await store.acceptStepBatch(batch)).duplicate,true);
+  assert.equal((await store.readStepCounter()).lifetimeSteps,after.totalSteps);
   db.close();
 });

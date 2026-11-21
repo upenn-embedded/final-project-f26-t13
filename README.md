@@ -15,7 +15,7 @@
 
 **GitHub Pages Website URL:** TBD (for final submission)
 
-**Live Dashboard URL:** [Paw Pulse](https://paw-pulse-t13.appreciativecalf8.chatgpt.site)
+**Live Dashboard URL:** [Paw Pulse](https://pawpulse.brynniiee102.com)
 
 ## Final Project Proposal
 
@@ -185,7 +185,7 @@ Estimates are rough planning figures. Actual task times were not recorded.
 
 #### Website, ESP32 communication and cloud processing — Yifan Ye
 
-**Completed functions.** The ESP32 now uploads live IMU data to the [Paw Pulse website](https://paw-pulse-t13.appreciativecalf8.chatgpt.site/). The dashboard displays device connectivity, the 50 Hz IMU stream, estimated session steps, and a behavior timeline. The supplied captures show 68 estimated steps and successful telemetry, step-processing, and behavior-inference requests.
+**Completed functions.** The ESP32 now uploads live IMU data to the [Paw Pulse website](https://pawpulse.brynniiee102.com/). The dashboard displays device connectivity, the 50 Hz IMU stream, estimated session steps, and a behavior timeline. The supplied captures show 68 estimated steps and successful telemetry, step-processing, and behavior-inference requests.
 
 **Connection and API path.** The IMU connects to the ATmega328PB over I²C. The ATmega forwards six-axis readings over UART through a voltage-level shifter to the Feather ESP32-S3. The ESP32 joins Wi-Fi, converts readings to g and degrees/second, and sends JSON to the website over authenticated HTTPS.
 
@@ -258,17 +258,58 @@ The ATmega firmware uses register-level C for sensor acquisition, while the ESP3
 
 Sprint 1 focused on getting that motion path through to the dashboard. The 60-second interval and dropped-sample capture (HRS-05 and SRS-01), and the creation-to-display timing check (SRS-05) are still open.
 
+### Sprint 2 — Integrated sensing and dashboard (November 20, 2026)
+
+#### Progress over the past week
+
+- **End-to-end sensor telemetry demonstrated.** The ATmega328PB reads the LSM6DSO IMU, TMP117 contact temperature sensor, and DFRobot SEN0344 heart-rate module over I²C. It sends the readings over UART to the Feather ESP32-S3, which uploads them over Wi-Fi and HTTPS to Paw Pulse. The dashboard displayed **302 cumulative estimated steps**, **101 BPM**, and **21.6 °C** contact temperature. BPM was intermittent during earlier tests. The GPS acquired a fix outdoors. [TMP117 and BPM recovery commit](https://github.com/upenn-embedded/final-project-f26-t13/commit/1c1e9e2)
+- **Step counting algorithm.** The new cloud counter band-passes the acceleration magnitude (0.5–5 Hz), detects peaks with an adaptive threshold, and starts counting after four evenly spaced peaks instead of eight. It no longer restarts on one missed or extra peak, and it ignores small fast motions like panting. The dashboard displays the cloud-stored cumulative step total across device sessions. [Step storage commit](https://github.com/upenn-embedded/final-project-f26-t13/commit/0f33c15)
+- **Prototype assembly.** The team soldered modules for the prototype. Zheng Li designed a three-layer enclosure in FreeCAD with overall dimensions of **6 × 8 × 4 cm**, sized to accommodate the breadboard, battery pack, and ATmega328PB development board. He also revised the heart-rate acquisition code and achieved stable BPM uploads through the ESP32 to the cloud.
+
+  <img src="validation/sprint-2/enclosure-assembled-cad.png" alt="FreeCAD assembled view of the three-layer 6 by 8 by 4 cm prototype enclosure" width="640">
+
+  <img src="validation/sprint-2/enclosure-exploded-cad.png" alt="FreeCAD exploded view showing the three enclosure layers and internal component layout" width="640">
+
+| Requirement checked | Bench result | Remaining verification |
+| --- | --- | --- |
+| HRS-01 · ATmega328PB peripheral interfaces | I²C sensor acquisition and the UART link to the Feather operated in the bench setup. | Capture bus traces and verify LCD operation over SPI. |
+| SRS-05 · Dashboard telemetry | The ESP32 serial monitor reported HTTP 200 for telemetry, and the dashboard displayed heart rate and contact temperature. | Measure the one-second upload interval and three-second creation-to-display target. Bench uploads used four-second batches. |
+
+![Paw Pulse dashboard with 302 estimated steps, 101 BPM, and 21.6 °C contact temperature](validation/sprint-2/dashboard.png)
+
+#### Overall status of the project
+
+The USB-powered bench prototype sends motion, heart rate, and contact temperature from the collar electronics to the dashboard. This establishes the core sensing and reporting path for the wearable demo. The standalone power module is assembled and ready for integration. It has yet to power the prototype under load, so rail stability and runtime remain open. The team has the controller, Feather, sensor boards, and power module on hand. Spare inventory has yet to be confirmed.
+
+We prioritized sensor-to-dashboard integration and the step total following the bench tests. GPS coordinates on the dashboard, BPM accuracy against a reference, and step-count accuracy still need verification. LCD, buttons, and buzzer integration moved to the next sprint.
+
+<img src="validation/sprint-2/bench-prototype.jpg" alt="Sprint 2 bench prototype with the ATmega328PB, ESP32-S3, breadboard and sensor breakouts" width="440">
+
+#### Plans for next week
+
+Owners and effort below are proposed estimates for the sprint review.
+
+| Task | Estimated time | Owner | Definition of done |
+| --- | --- | --- | --- |
+| Integrate the power module, and test under load | 3 hours | Junhao Li | The module powers the prototype for 60 minutes with GPS, LCD, and Wi-Fi active. Record the 3.3 V rail during Wi-Fi uploads and check for resets. |
+| Validate GPS coordinates and BPM | 2 hours | Zheng Li | Save 60 stationary fixes at a known outdoor location and verify the coordinates on the dashboard. Log BPM with stable contact and compare it against a reference. |
+| Integrate LCD, buttons, and buzzer | 3 hours | Yifan Ye | Capture LCD SPI activity and measure display refresh, button response, and buzzer delay against SRS-04 and SRS-06. |
+| Validate dashboard timing and steps | 2 hours | Yifan Ye | Record upload and display timestamps, compare a walking trial against video-counted steps, and check the total before and after a device restart. |
+
 ## MVP Demo
 
 ### 1. Implemented Functions
 
-Our MVP connects sensor acquisition on the ATmega328PB to the Paw Pulse cloud dashboard through an Adafruit Feather ESP32-S3. We have completed six-axis IMU acquisition, raw heart-rate-sensor signal acquisition, and the ESP32 communication path. The ATmega remains responsible for sensor timing and local application logic; the ESP32 handles UART reception and Wi-Fi/HTTPS transport.
+The MVP demonstrated the full path for motion, heart rate, and contact temperature from the sensors through the ATmega328PB and Feather ESP32-S3 to the Paw Pulse dashboard. The dashboard displayed heart rate, contact temperature, and cumulative steps estimated in the cloud from the six-axis IMU stream.
 
 
 | Module              | Implemented behavior                                                                                                                    | Scope of completion                                                                                                               |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | IMU                 | Read three-axis acceleration and three-axis angular velocity on the ATmega through I²C.                                                | Six-axis signal acquisition is implemented. Use the validation record to enter sampling timing, scale settings, and observations. |
-| Heart-rate sensor   | Read the sensor's raw optical/PPG signal on the ATmega for subsequent signal processing.                                                | Raw signal acquisition is implemented. BPM estimation and accuracy against a reference are separate validation tasks.             |
+| Heart-rate sensor   | Read BPM from the DFRobot SEN0344 over I²C and forward valid readings to the dashboard. | The Sprint 2 capture shows 101 BPM. Readings were intermittent, and accuracy against a reference remains open. |
+| Contact temperature | Read the TMP117 over I²C and forward contact temperature to the dashboard. | The Sprint 2 capture shows 21.6 °C. Accuracy and timing against HRS-02 remain open. |
+| GPS | Acquire a position fix outdoors. | An outdoor fix was obtained. Dashboard coordinate display remains to be verified. |
+| Power module | Assemble the standalone power module. | Prototype integration, supply stability under load, and battery runtime remain open. |
 | ESP32 communication | Transfer MCU data over UART, connect the Feather ESP32-S3 to Wi-Fi, and send authenticated HTTPS packets to the existing Paw Pulse API. | The uplink is implemented. Measured upload interval, latency, continuity, and recovery results are recorded separately.           |
 
 The MVP uses the Feather ESP32-S3 available for prototyping. The Feather ESP32 V2 and other part selections in the proposal/BOM above describe the planned final hardware; use the [MVP validation record](docs/MVP_VALIDATION.md) to enter the exact boards used for this milestone.
@@ -291,25 +332,25 @@ The cloud device ID is `paw-collar-01`. Requests use `Content-Type: application/
 | `POST /api/v1/steps`     | Upload continuous six-axis samples for cloud step processing. | Current bench configuration: 200 rows at 50 Hz per four-second batch, in `[ax, ay, az, gx, gy, gz]` order, acceleration in g and angular velocity in degrees/second.         |
 | `POST /api/v1/inference` | Cloud behavior-model desktop test.                            | One one-second window per batch, linearly resampled from 50 Hz onto a 100 Hz input grid; explicitly labeled `simulation` with reference test metadata.                       |
 
-Retries preserve the original payload and record identity. Missing samples must remain identifiable; a gap starts a new continuous step session. Raw PPG acquisition is demonstrated independently of a validated BPM estimate. Temperature, GPS, LCD/button behavior, buzzer deadlines, enclosure, and battery runtime are outside this milestone's completion claims. Physical execution of cloud commands and command acknowledgements require their own integration evidence.
+Retries preserve the original payload and record identity. A gap starts a new continuous step session, while the cloud retains the cumulative device total. Local display and alarms, enclosure, and battery runtime remain open for the final demo.
 
 ### 3. Demonstration and Evidence
 
 **Demo video:**
 
-**Test date:** November 13, 2026.
+**Bench captures:** November 13 and November 20, 2026.
 
 **Firmware revision:**
 
-**Wiring photograph:**
+**Wiring photograph:** [Sprint 2 bench prototype](validation/sprint-2/bench-prototype.jpg)
 
-**Dashboard screenshot:** [Connected collar and 68 estimated session steps](validation/sprint-1/dashboard.png)
+**Dashboard screenshot:** [Connected collar with 302 cumulative estimated steps, 101 BPM, and 21.6 °C](validation/sprint-2/dashboard.png)
 
 
 | Demonstration                                                                     | Observed result                                                                                                                                             | Evidence                                                                                                                                  |
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | Read six axes while the IMU is stationary, tilted, and rotated.                   |                                                                                                                                                             |                                                                                                                                           |
-| Read raw PPG with stable contact, then remove contact to inspect signal validity. |                                                                                                                                                             |                                                                                                                                           |
+| Display heart rate and contact temperature from the bench prototype. | The dashboard displayed 101 BPM and 21.6 °C. A controlled contact and calibration trial remains open. | [Sprint 2 dashboard](validation/sprint-2/dashboard.png) |
 | Transfer MCU packets to ESP32 and upload real IMU data to the dashboard.          | Captured UART counters show no CRC errors or queue drops; step and telemetry requests are confirmed, and the dashboard displays 68 estimated session steps. | [Serial monitor](validation/sprint-1/esp32-https-behavior.png), [dashboard](validation/sprint-1/dashboard.png)                            |
 | Run the cloud behavior desktop test.                                              | A 50-to-100 Hz resampled window is accepted by `/inference`; labels appear with simulation tags. Classification accuracy is unverified.                     | [Serial monitor](validation/sprint-1/esp32-https-behavior.png), [behavior timeline](validation/sprint-1/behavior-timeline-simulation.png) |
 | Retry an upload and verify that the original record/batch is not counted twice.   |                                                                                                                                                             |                                                                                                                                           |
@@ -371,6 +412,6 @@ HRS-05's proposal refers to an initial validated animal, while the final demo pl
 ## References
 
 - [MVP validation record](docs/MVP_VALIDATION.md)
-- [Paw Pulse live dashboard](https://paw-pulse-t13.appreciativecalf8.chatgpt.site)
+- [Paw Pulse live dashboard](https://pawpulse.brynniiee102.com)
 - [Microchip ATmega328PB data sheet](https://ww1.microchip.com/downloads/en/DeviceDoc/40001906C.pdf)
 - [Adafruit Feather ESP32-S3 pinouts](https://learn.adafruit.com/adafruit-esp32-s3-feather/pinouts)
