@@ -85,3 +85,23 @@ export const stepBatches = sqliteTable("paw_step_batches", {
   resultJson: text("result_json").notNull(),
   createdAt: text("created_at").notNull(),
 }, (table) => [primaryKey({ columns: [table.deviceId, table.sessionId, table.seq] })]);
+
+// Durable counting history; unlike request retry records, this is not pruned.
+export const stepLedger = sqliteTable("paw_step_ledger", {
+  deviceId: text("device_id").notNull(),
+  sessionId: text("session_id").notNull(),
+  seq: integer("seq").notNull(),
+  source: text("source").notNull(),
+  bootId: text("boot_id"),
+  addedSteps: integer("added_steps").notNull(),
+  sessionSteps: integer("session_steps").notNull(),
+  receivedAt: text("received_at").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.deviceId, table.sessionId, table.seq] }),
+  index("paw_step_ledger_time_index").on(table.deviceId, table.source, table.receivedAt),
+]);
+
+export const stepLedgerImports = sqliteTable("paw_step_ledger_imports", {
+  deviceId: text("device_id").primaryKey(),
+  importedAt: text("imported_at").notNull(),
+});

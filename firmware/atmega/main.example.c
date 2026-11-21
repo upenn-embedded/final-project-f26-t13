@@ -11,6 +11,7 @@
 #include <util/atomic.h>
 #include "esp_link.h"
 #include "imu.h"
+#include "../zl_version/timebase.h"
 
 static uint32_t EEMEM saved_boot;
 static volatile uint32_t sample_tick;
@@ -21,6 +22,10 @@ int main(void) {
     boot = (boot == UINT32_MAX) ? 1 : boot + 1;
     eeprom_update_dword(&saved_boot, boot); /* once per MCU boot */
     esp_link_init();
+    /* LiZheng's I2C timeout requires the Timer0 millisecond clock to run
+     * before IMU_init(). Timer1 acquisition and sensor calls stay unchanged. */
+    timebase_init();
+    sei();
     /* Verify actual IMU identity, FS and ODR in your driver before streaming.
      * 0x6b comes from the existing Lab 3 example, not an auto-detected address.
      */

@@ -55,7 +55,9 @@ interface InternalSegment extends ActivitySegment {
 }
 
 const HISTORY_LIMIT = 500;
-const MERGE_GAP_MS = 100;
+// Group successive reports of the same behavior for display. The duration
+// below still sums observed coverage only; reporting gaps add no time.
+const MERGE_GAP_MS = 60_000;
 
 function timestamp(value: unknown): number | null {
   // A timezone is mandatory: a server's local timezone must not alter the log.

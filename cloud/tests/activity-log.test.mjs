@@ -21,13 +21,21 @@ test("adjacent equal labels form an observed-duration segment regardless of row 
   assert.equal(result.coverage.observedSeconds, 3);
 });
 
-test("small merge tolerances never inflate observed duration; unknown gaps stay split", () => {
+test("repeated behavior reports are grouped without adding gaps to duration", () => {
   const result = buildActivityLog([row(0, 1), row(1.05, 2.05), row(2.2, 3.2)]);
-  assert.equal(result.segments.length, 2);
-  assert.equal(result.segments[0].endAt, iso(2.05));
-  assert.equal(result.segments[0].durationSeconds, 2);
+  assert.equal(result.segments.length, 1);
+  assert.equal(result.segments[0].endAt, iso(3.2));
+  assert.equal(result.segments[0].durationSeconds, 3);
   assert.equal(result.coverage.observedSeconds, 3);
   assert.equal(result.totals[0].durationSeconds, 3);
+});
+
+test("periodic same-behavior reports merge while behavior changes and long gaps split",()=>{
+  const result=buildActivityLog([row(0,1),row(4,5),row(8,9),row(12,13,{label:"Sitting"}),row(16,17),row(80,81)]);
+  assert.deepEqual(result.segments.map(s=>[s.label,s.durationSeconds,s.sampleCount]),[
+    ["Walking",3,3],["Sitting",1,1],["Walking",1,1],["Walking",1,1],
+  ]);
+  assert.equal(result.coverage.observedSeconds,6);
 });
 
 test("overlapping and duplicate windows do not count time twice", () => {

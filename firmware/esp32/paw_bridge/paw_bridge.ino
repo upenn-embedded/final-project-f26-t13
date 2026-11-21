@@ -11,6 +11,7 @@
 #include <atomic>
 #include "wire_protocol.h"
 #include "resample.h"
+#include "cloud_step_totals.h"
 #if __has_include("config.h")
 #include "config.h"
 #else
@@ -27,6 +28,10 @@ static std::atomic<uint32_t> goodFrames{0}, badFrames{0}, queueDrops{0};
 static bool cloudHalted;
 static uint32_t sessionNumber;
 static char espEpoch[18];
+/* Updated only by uploaderTask. These are server totals, not local estimates. */
+static paw_cloud_step_totals cloudSteps = {};
+static bool cloudStepsValid;
+static uint32_t cloudStepsUpdatedAt;
 
 /* HTTPClient decodes chunked responses through writeToStream(). Cap memory
  * even if the server/proxy sends a missing or incorrect Content-Length.
@@ -66,7 +71,7 @@ static void appendVector(String &out, const paw_sample &s, unsigned start) {
 static String stepBody(const paw_sample *samples, const String &session, uint32_t seq) {
     String body; body.reserve(BATCH_SAMPLES * 80 + 256);
     body = "{\"device_id\":\"paw-collar-01\",\"session_id\":\"" + session;
-    body += "\",\"seq\":" + String(seq);
+    body += "\",\"boot_id\":\"esp-" + String(espEpoch) + "\",\"seq\":" + String(seq);
     body += ",\"start_time_ms\":" + String(samples[0].time_ms);
     body += ",\"sampleRateHz\":50,\"source\":\"device\",\"samples\":[";
     for (size_t row = 0; row < BATCH_SAMPLES; ++row) {
@@ -188,7 +193,26 @@ static bool upload(const char *path, const String &body, bool telemetry) {
                     } else {
                         cJSON *total = cJSON_GetObjectItemCaseSensitive(root, "totalSteps");
                         responseOK = cJSON_IsNumber(total);
-                        if (responseOK) Serial.printf("[Steps] total=%.0f\n", total->valuedouble);
+                        if (responseOK) {
+                            cJSON *lifetime = cJSON_GetObjectItemCaseSensitive(root, "lifetimeSteps");
+                            cJSON *today = cJSON_GetObjectItemCaseSensitive(root, "todaySteps");
+                            cJSON *week = cJSON_GetObjectItemCaseSensitive(root, "weekSteps");
+                            cJSON *boot = cJSON_GetObjectItemCaseSensitive(root, "bootSteps");
+                            cJSON *bootId = cJSON_GetObjectItemCaseSensitive(root, "boot_id");
+                            const String expectedBoot = String("esp-") + espEpoch;
+                            cloudStepsValid = cJSON_IsNumber(lifetime) && cJSON_IsNumber(today)
+                                && cJSON_IsNumber(week) && cJSON_IsNumber(boot)
+                                && cJSON_IsString(bootId) && expectedBoot == bootId->valuestring
+                                && paw_cloud_step_update(&cloudSteps, lifetime->valuedouble,
+                                    today->valuedouble, week->valuedouble, boot->valuedouble);
+                            if (cloudStepsValid) {
+                                cloudStepsUpdatedAt = millis();
+                                Serial.printf("[Steps] lifetime=%llu today=%llu week=%llu esp_boot=%llu session=%.0f\n",
+                                    (unsigned long long)cloudSteps.lifetime, (unsigned long long)cloudSteps.today,
+                                    (unsigned long long)cloudSteps.week, (unsigned long long)cloudSteps.boot,
+                                    total->valuedouble);
+                            } else Serial.printf("[Steps] session=%.0f; aggregate summary unavailable or invalid.\n", total->valuedouble);
+                        }
                     }
                 }
                 if (code >= 400 && code < 500)

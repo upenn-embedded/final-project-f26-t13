@@ -156,14 +156,38 @@ The deployed behavior model outputs behavior probabilities. The separate step en
 
 Each request contains 0.5–10 seconds, at most 2,000 rows and 192 KiB JSON. Start with one second of 50 Hz samples per batch. Keep raw sensor acquisition at a fixed rate even when Wi-Fi stalls. Stream samples over UART into a bounded ESP32 transport buffer; do not build a large JSON document in ATmega SRAM.
 
-The next start time must equal `previous start_time_ms + previous row count * 1000 / sampleRateHz`. Rate and source cannot change in a session. Missing data, reordering and conflicting retries return 409 rather than inventing samples. A new session resets the cloud count and confirmation state; current totals are per session, not an inferred daily total. Exact retries return the original result with `duplicate:true` and do not count twice. Recent batch identities are retained up to 20,000; older retries are rejected by the session sequence check.
+The next start time must equal `previous start_time_ms + previous row count * 1000 / sampleRateHz`. Rate and source cannot change in a session. Missing data, reordering and conflicting retries return 409 rather than inventing samples. A new session resets the session count and gait confirmation. The dashboard lifetime total sums all saved device session counts. Exact retries return the original result with `duplicate:true` and do not count twice. Recent batch identities are retained up to 20,000; older retries are rejected by the session sequence check.
 
 Responses include `totalSteps`, `addedSteps`, `cadenceSpm`, `status`, `pendingCandidates`, `quality`, `reasons`, sampling offsets and source. Eight rhythmic candidates must pass checks before a bout is confirmed, so the first increment is delayed and may add several steps together. Quality fields describe signal properties, not an accuracy percentage. The intended step definition is alternating forelimb footfalls; the mapping from collar cycles requires video validation. See [algorithm design](step-algorithm.md).
 
-`GET /api/v1/steps` reads the current result; `/api/v1/dashboard` includes it as `stepCounter`. A device result takes priority over replay/simulation. The homepage shows fresh device results as live steps; `/steps` displays explicitly labeled recording analyses. Existing `reset_steps` commands target the device counter. Reset cloud DSP by starting a new raw-data session; do not assume the command changes a cloud session automatically.
+`GET /api/v1/steps` reads the current result; `/api/v1/dashboard` includes it as `stepCounter`. A device result takes priority over replay/simulation. The homepage shows `lifetimeSteps` across all saved device sessions and the latest batch increment when live; `/steps` displays explicitly labeled recording analyses. Existing `reset_steps` commands target the device counter. Reset cloud DSP by starting a new raw-data session; do not assume the command changes a cloud session automatically.
 
 ## Behavior timeline
 
 `POST /api/v1/inference` accepts optional `recorded_at`, an ISO-8601 timestamp with timezone marking the **end** of its 100-sample, 100 Hz window. The server stores `windowStartAt`, `windowEndAt` and `timingBasis`. With a timestamp the basis is `device_recorded`; without it the basis is `server_received`, explicitly not verified acquisition time. Synchronize the ESP32 clock before using wall-clock behavior logs.
 
 The dashboard merges adjacent same-label, same-source, same-time-basis windows. Unknown gaps are excluded; overlapping/retried windows do not double their duration. Both start/end and observed duration are shown. The current log covers up to 500 recent inference windows (about 8 minutes 20 seconds at continuous 1 Hz), with per-source behavior totals. Older results without time windows do not create durations. This is a recent observation log, not continuous all-day tracking. The 50 Hz step counter and 100 Hz behavior model have separate input contracts; do not relabel 50 Hz samples to make a behavior window.
+
+## Step totals and timed device log
+
+The dashboard's main counter is **this week's steps**, Monday–Sunday in `America/New_York`. Day/week buckets use server receipt time, not a claimed UTC acquisition timestamp. The visible step log groups positive device increments into dated hourly totals; it does not show per-batch diagnostics or zero-step rows. Replay and simulation never contribute to these device totals.
+
+New ESP32 firmware sends `boot_id: "esp-<startup-random-id>"` in each `/api/v1/steps` request. Keep it unchanged across Wi-Fi reconnects and sampling-session gaps; generate a new identifier only on ESP32 restart. The existing `session_id` still changes after sampling gaps and protects DSP continuity. `boot_id` is optional for backward compatibility; recognized old session IDs can supply the ESP32 identifier. Unknown legacy boot identities remain null.
+
+Successful step POST responses retain `totalSteps` as the **current DSP session total** and also return:
+
+| Field | Meaning |
+| --- | --- |
+| `sessionSteps` | Explicit alias for the legacy `totalSteps` field |
+| `lifetimeSteps` | Saved total across all real device sessions |
+| `todaySteps` | Real device steps received on the current New York calendar day |
+| `weekSteps` | Real device steps received in the current Monday-based New York week |
+| `bootSteps` | Saved steps for the request's ESP32 startup; null if identity is unknown |
+| `boot_id` | Identifier used for that startup total |
+| `dayKey`, `weekStart`, `timeZone`, `asOf` | Counter date boundaries and response timestamp |
+
+An unchanged retry does not add another ledger entry. Its original DSP result is returned with current aggregate totals. Period boundaries honor daylight saving time rather than assuming every day has 24 hours.
+
+The durable `paw_step_ledger` is separate from the capped request-retry table. On first use after migration, retained historical batches are imported once using their original receipt timestamps. Older session totals whose batch timestamps were already pruned stay in `lifetimeSteps` and appear as `untimedSteps`; they are not assigned invented dates. GET `/api/v1/steps` and the dashboard include the latest 100 timed real-device updates under `history`, plus the latest 100 positive hourly aggregates under `hourlyHistory`.
+
+The ESP32 sketch reads and retains all four aggregate fields and logs `lifetime`, `today`, `week`, and `esp_boot` separately. Reflash the updated sketch to enable this behavior. Its current UART remains receive-only; this change does not implement sending totals back to the ATmega LCD.

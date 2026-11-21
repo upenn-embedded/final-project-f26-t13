@@ -39,3 +39,7 @@
 **/nbproject/Makefile-genesis.properties
 **/.generated_files/
 __pycache__/
+
+# MPLAB projects are maintained separately on each development machine.
+*.[Xx]/
+*.xproject

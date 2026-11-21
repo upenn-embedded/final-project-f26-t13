@@ -4,15 +4,17 @@ Current bench configuration: ATmega328PB samples the LSM6DSO at 50 Hz; USART0 PD
 
 ## Open and build
 
-- **MPLAB X:** open [PawPulse.X](PawPulse.X). The project references `../atmega/` sources and the existing IMU static library. Open in MPLAB X to regenerate local toolchain Makefiles, select your connected programmer, and build/program the ATmega. The supplied configuration uses XC8 3.10 / ATmega328PB and 16 MHz; verify actual board clock.
+- **MPLAB X:** keep your existing project and tested sensor code. Use the GUI to add `atmega/i2c.c` and `zl_version/timebase.c`. The compatibility file compiles LiZheng's original I2C source internally, so do not also add `zl_version/i2c.c`. Keep the original IMU archive, linked normally after project objects, without whole-archive. Target ATmega328PB, confirm the actual clock and retain short enums. See [Mac handoff](MAC_HANDOFF.zh-CN.md). No project configuration is generated here.
 - **Arduino IDE:** open [esp32/paw_bridge/paw_bridge.ino](esp32/paw_bridge/paw_bridge.ino). Select Adafruit Feather ESP32-S3 No PSRAM and enable USB CDC on boot. Copy `config.example.h` to `config.h`; set your network/device key and confirm scale/upload settings. Never commit `config.h`. Monitor uses 115200.
 - **Cloud API/source:** [../cloud](../cloud). The device key must match the cloud secret.
 
 ## Files
 
-- `atmega/main.example.c`: current 50 Hz acquisition entry point, already registered in the MPLAB project.
+- `atmega/main.example.c`: current 50 Hz acquisition example; add it only if the external project has no other main or conflicting Timer1 ISR.
 - `atmega/esp_link.c`, `esp_link.h`: nonblocking UART transmission.
-- `atmega/imu.h`, `i2c.h`, `lib_i2c_imu.a`: the existing course IMU driver interface/archive; original attribution is retained.
+- `atmega/i2c.c`: legacy ABI compatibility layer over LiZheng's unchanged `zl_version/i2c.c`. It converts bool results into existing status codes and retains START/read/write interfaces. LiZheng's code uses build-time `F_CPU` and 100 kHz; the old archive's clock argument is ignored. No linker wrap is needed.
+- `atmega/i2c.h`, `imu.h`, `lib_i2c_imu.a`: original interfaces/archive retained. Only `imu.o` is linked; the old `i2c.o` is excluded. Sensor configuration, IMU calls and UART protocol are unchanged.
+- `zl_version/timebase.c`: Timer0 millisecond clock for the driver's 5 ms timeout. Initialize it and enable interrupts before the first sensor transaction. Do not add a duplicate Timer0 ISR if the project already provides this timebase.
 - `esp32/paw_bridge/wire_protocol.h`: shared frame format/CRC.
 - `esp32/paw_bridge/resample.h`: temporary linear interpolation for behavior testing.
 - `BEHAVIOR_BENCH.zh-CN.md`: current bench-test procedure and limitations.
@@ -27,4 +29,6 @@ c++ -std=c++11 -Wall -Wextra -Werror tests/resample_test.cpp -o /tmp/paw-resampl
 /tmp/paw-resample-test
 ```
 
-The original IMU implementation is supplied as a static archive, not reconstructed C source. Hardware timing, step accuracy and dog behavior accuracy still need reference measurements.
+Run `tests/check_i2c.ps1 -HostCompiler <path-to-tcc-gcc-or-clang.exe> -AvrBin <path-to-avr-bin>` for compatibility tests and an ATmega328PB compile/link check. It checks that `imu.o` is kept and the old `i2c.o` is absent. Its GNU AVR printf-symbol alias is for the local check only; native MPLAB XC8 and board validation remain pending.
+
+The original IMU sensor object is retained; only the I2C implementation is replaced. The former standalone I2C implementation and tests are archived outside this repository. Hardware timing, step accuracy and dog behavior accuracy still need reference measurements.

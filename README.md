@@ -220,11 +220,11 @@ ESP32 reception and accepted requests to all three upload APIs:
 
 Live dashboard showing connected status, 50 Hz input, and 68 estimated session steps:
 
-![Connected Paw Pulse dashboard showing 68 estimated session steps](validation/sprint-1/dashboard.png)
+![Purple-theme version of the Sprint 1 dashboard capture showing 68 estimated session steps](validation/sprint-1/dashboard-purple.png)
 
 Cloud behavior results displayed with simulation labels:
 
-![Paw Pulse behavior timeline with simulation labels](validation/sprint-1/behavior-timeline-simulation.png)
+![Purple-theme version of the Sprint 1 behavior timeline with simulation labels](validation/sprint-1/behavior-timeline-simulation-purple.png)
 
 **Code and evidence**
 
@@ -232,7 +232,7 @@ Cloud behavior results displayed with simulation labels:
 | Location                                                   | Contents                                                                                                              |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
 | [firmware/](firmware/README.md)                            | ATmega and ESP32 source, configuration template, and host tests.                                                      |
-| [MPLAB project](firmware/PawPulse.X)                       | Openable ATmega328PB project using the included IMU library.                                                          |
+| [Mac firmware handoff](firmware/MAC_HANDOFF.zh-CN.md)       | Add the firmware sources to the separately maintained MPLAB project.                                                 |
 | [Arduino sketch](firmware/esp32/paw_bridge/paw_bridge.ino) | UART reception, HTTPS uploads and behavior-input resampling.                                                          |
 | [cloud/](cloud/README.md)                                  | Website, API routes, database migrations, step DSP, and CNN + LSTM runtime. [Snapshot provenance](cloud/SNAPSHOT.md). |
 | [validation/sprint-1/](validation/sprint-1)                | The three evidence images above.                                                                                      |

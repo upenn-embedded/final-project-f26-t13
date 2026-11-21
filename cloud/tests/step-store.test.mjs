@@ -8,6 +8,7 @@ import { stepBatchSchema } from "../lib/step-contract.ts";
 let source = readFileSync(new URL("../lib/step-store.ts", import.meta.url), "utf8")
   .replace('import { env } from "cloudflare:workers";', "const env = { get DB() { return globalThis.__stepTestDb; } };")
   .replace('from "./steps/step-runtime.mjs"', `from ${JSON.stringify(new URL("../lib/steps/step-runtime.mjs", import.meta.url).href)}`)
+  .replace('from "./step-calendar.mjs"', `from ${JSON.stringify(new URL("../lib/step-calendar.mjs", import.meta.url).href)}`)
   .replace('import { DEVICE_ID } from "./paw-contract";', 'const DEVICE_ID = "paw-collar-01";')
   .replace('import { ApiError } from "./paw-http";', "class ApiError extends Error { constructor(status,code,message) { super(message); this.status=status; this.code=code; } }");
 const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
@@ -100,5 +101,99 @@ test("restored gait rules continue a v2 session without losing or duplicating st
   assert.equal(after.totalSteps,before.totalSteps+after.addedSteps);
   assert.equal((await store.acceptStepBatch(batch)).duplicate,true);
   assert.equal((await store.readStepCounter()).lifetimeSteps,after.totalSteps);
+  db.close();
+});
+
+test("ESP32 boot totals survive sampling-session gaps and reset on a new ESP32 boot", async()=>{
+  const db=setup();
+  const a=await store.acceptStepBatch(frame({boot_id:"esp-one"}));
+  const b=await store.acceptStepBatch(frame({session_id:"dog-gap",boot_id:"esp-one"}));
+  assert.equal(b.bootSteps,a.totalSteps+b.totalSteps);
+  assert.equal(b.lifetimeSteps,b.bootSteps);
+  const c=await store.acceptStepBatch(frame({session_id:"dog-reboot",boot_id:"esp-two"}));
+  assert.equal(c.bootSteps,c.totalSteps);
+  assert.equal(c.lifetimeSteps,a.totalSteps+b.totalSteps+c.totalSteps);
+  assert.equal(c.boot_id,"esp-two");
+  await assert.rejects(store.acceptStepBatch(frame({session_id:"dog-reboot",seq:1,start_time_ms:5000,boot_id:"esp-three"})),e=>e.code==="step_boot_changed");
+  const before=await store.readStepCounter();
+  await store.acceptStepBatch(frame({session_id:"replay",boot_id:"esp-demo",source:"replay"}));
+  await store.acceptStepBatch(frame({session_id:"simulation",boot_id:"esp-demo",source:"simulation"}));
+  const after=await store.readStepCounter();
+  assert.equal(after.lifetimeSteps,before.lifetimeSteps);
+  assert.equal(after.weekSteps,before.weekSteps);
+  assert.equal(after.bootId,"esp-two");
+  db.close();
+});
+
+test("durable timed logs and rollups survive retry-record pruning without counting duplicates", async()=>{
+  const db=setup();
+  const request=frame({boot_id:"esp-one"});
+  const a=await store.acceptStepBatch(request);
+  await store.acceptStepBatch(request);
+  const before=await store.readStepCounter();
+  assert.equal(before.history.length,1);
+  assert.equal(before.history[0].addedSteps,a.addedSteps);
+  assert.ok(Number.isFinite(Date.parse(before.history[0].receivedAt)));
+  assert.equal(before.weekSteps,a.addedSteps);
+  db.exec("DELETE FROM paw_step_batches");
+  const after=await store.readStepCounter();
+  assert.equal(after.lifetimeSteps,before.lifetimeSteps);
+  assert.equal(after.todaySteps,before.todaySteps);
+  assert.equal(after.weekSteps,before.weekSteps);
+  assert.deepEqual(after.history,before.history);
+  assert.equal(after.untimedSteps,0);
+  db.close();
+});
+
+test("today and Monday-based week exclude the preceding local day and week",async()=>{
+  const db=setup();
+  const batch=await store.acceptStepBatch(frame({boot_id:"esp-one"}));
+  const n=batch.addedSteps;
+  db.exec("DELETE FROM paw_step_ledger");
+  const insert=db.prepare("INSERT INTO paw_step_ledger VALUES(?,?,?,?,?,?,?,?)");
+  // Sunday/Monday in New York: UTC dates alone cannot define the week.
+  insert.run("paw-collar-01","old-week",0,"device","esp-one",3,3,"2026-11-16T04:59:59.999Z");
+  insert.run("paw-collar-01","monday",0,"device","esp-one",5,5,"2026-11-16T05:00:00.000Z");
+  insert.run("paw-collar-01","today",0,"device","esp-one",n,n,"2026-11-20T05:00:00.000Z");
+  insert.run("paw-collar-01","test",0,"simulation","esp-one",100,100,"2026-11-20T12:00:00.000Z");
+  const result=await store.readStepCounter(new Date("2026-11-20T15:00:00Z"));
+  assert.equal(result.todaySteps,n);
+  assert.equal(result.weekSteps,5+n);
+  assert.equal(result.periods.week.startDate,"2026-11-16");
+  db.close();
+});
+
+test("legacy retained batches are imported once without inventing missing timestamps",async()=>{
+  const db=setup();
+  const old=await store.acceptStepBatch(frame({session_id:"avr-00000001-1234567890abcdef-1"}));
+  db.exec("DELETE FROM paw_step_ledger; DELETE FROM paw_step_ledger_imports");
+  const imported=await store.readStepCounter();
+  assert.equal(imported.lifetimeSteps,old.totalSteps);
+  assert.equal(imported.history.length,1);
+  assert.equal(imported.history[0].bootId,"esp-1234567890abcdef");
+  assert.equal(imported.bootSteps,old.totalSteps);
+  assert.equal((await store.readStepCounter()).history.length,1);
+  db.exec("DELETE FROM paw_step_ledger; DELETE FROM paw_step_batches; DELETE FROM paw_step_ledger_imports");
+  const missing=await store.readStepCounter();
+  assert.equal(missing.lifetimeSteps,old.totalSteps);
+  assert.equal(missing.todaySteps,0);
+  assert.equal(missing.weekSteps,0);
+  assert.equal(missing.untimedSteps,old.totalSteps);
+  assert.equal(missing.history.length,0);
+  db.close();
+});
+
+test("front-end step history groups positive updates into dated hours without zero rows",async()=>{
+  const db=setup();
+  await store.readStepCounter();
+  const insert=db.prepare("INSERT INTO paw_step_ledger VALUES(?,?,?,?,?,?,?,?)");
+  insert.run("paw-collar-01","one",0,"device","esp-one",2,2,"2026-11-20T14:01:00.000Z");
+  insert.run("paw-collar-01","one",1,"device","esp-one",3,5,"2026-11-20T14:59:00.000Z");
+  insert.run("paw-collar-01","one",2,"device","esp-one",0,5,"2026-11-20T15:01:00.000Z");
+  insert.run("paw-collar-01","two",0,"device","esp-two",4,4,"2026-11-20T16:30:00.000Z");
+  insert.run("paw-collar-01","test",0,"simulation","esp-two",100,100,"2026-11-20T16:30:00.000Z");
+  assert.deepEqual((await store.readStepCounter()).hourlyHistory,[
+    {hourAt:"2026-11-20T16:00:00.000Z",steps:4}, {hourAt:"2026-11-20T14:00:00.000Z",steps:5},
+  ]);
   db.close();
 });
