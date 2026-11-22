@@ -43,3 +43,6 @@ __pycache__/
 # MPLAB projects are maintained separately on each development machine.
 *.[Xx]/
 *.xproject
+
+# Local planning and validation notes.
+/docs/
