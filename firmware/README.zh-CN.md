@@ -1,5 +1,7 @@
 # ATmega328PB 与 Feather ESP32 S3 通信联调
 
+完整固件的双向 UART、ST7789 和无源蜂鸣器接线见 [回传接线表](RETURN_WIRING.zh-CN.md)。本页其余内容记录早期单向 UART 示例。
+
 > 当前版本：ATmega 原始采集恢复为 50 Hz；ESP 每批 200 组/4 秒上传计步和摘要，同时线性重采样出 100 Hz 的 1 秒行为窗口，行为标记 simulation。两端都需重新烧录。详见 BEHAVIOR_BENCH.zh-CN.md。
 
 I²C 更新：仅替换旧库中的 I²C，保留原 `imu.o`、传感器调用、采样和 UART 格式。`atmega/i2c.c` 是接口兼容层，内部直接编译李征未修改的 `zl_version/i2c.c`；另外加入 `zl_version/timebase.c`，不要重复编译 `zl_version/i2c.c`。库放在目标文件之后正常链接，不能用 whole-archive；不再需要 linker wrap。Timer0 毫秒计时和全局中断须在第一次 I²C 交易前启动，见 [Mac 交接说明](MAC_HANDOFF.zh-CN.md)。本地兼容测试和 GNU AVR 链接已通过，MPLAB 原生构建与上板验证仍待执行。

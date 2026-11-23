@@ -1,7 +1,9 @@
 #pragma once
 /* Copy to config.h and fill locally. Do not commit real credentials. */
-static constexpr char WIFI_SSID[] = "YOUR_WIFI_SSID";
-static constexpr char WIFI_PASSWORD[] = "YOUR_WIFI_PASSWORD";
+struct WifiNetwork { const char *ssid; const char *password; };
+static constexpr WifiNetwork WIFI_NETWORKS[] = {
+    {"YOUR_WIFI_SSID", "YOUR_WIFI_PASSWORD"},
+};
 static constexpr char DEVICE_API_KEY[] = "YOUR_PAW_DEVICE_API_KEY";
 static constexpr char CLOUD_ORIGIN[] = "https://paw-pulse-t13.appreciativecalf8.chatgpt.site";
 

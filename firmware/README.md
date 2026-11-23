@@ -1,17 +1,18 @@
 # Paw Pulse device firmware
 
-Current bench configuration: ATmega328PB samples the LSM6DSO at 50 Hz; USART0 PD1/TXD0 sends frames through the level shifter to Feather ESP32-S3 GPIO9 at 38400 baud, 8N1. ESP32 uploads four-second batches to the cloud. The behavior test linearly resamples a one-second window onto a 100 Hz grid and labels inference simulation. The model runs in the cloud.
+ATmega328PB samples the LSM6DSO at 50 Hz and sends IMU and sensor-status frames to the Feather ESP32-S3 over USART0 at 38400 baud, 8N1. The Feather returns confirmed cloud step totals and supported commands on the same UART. The ATmega drives the ST7789 over SPI0 and the passive buzzer with Timer2 PWM. See the [return wiring and hardware checks](RETURN_WIRING.zh-CN.md).
 
 ## Open and build
 
-- **MPLAB X:** keep your existing project and tested sensor code. Use the GUI to add `atmega/i2c.c` and `zl_version/timebase.c`. The compatibility file compiles LiZheng's original I2C source internally, so do not also add `zl_version/i2c.c`. Keep the original IMU archive, linked normally after project objects, without whole-archive. Target ATmega328PB, confirm the actual clock and retain short enums. See [Mac handoff](MAC_HANDOFF.zh-CN.md). No project configuration is generated here.
+- **Full MPLAB X firmware:** target ATmega328PB at the measured board clock (16 MHz on the current setup). Add `main.c`, `esp_link.c`, `collar_ui.c`, `gps.c`, `heart_monitor.c`, and `tmp117.c` from `atmega/`, plus `i2c.c`, `motion_temp.c`, and `timebase.c` from `zl_version/`. Keep this source list in your local MPLAB X project.
+- **Legacy IMU-archive build:** use `atmega/main.example.c`, the compatibility `atmega/i2c.c`, and the normal archive link as described in the [Mac handoff](MAC_HANDOFF.zh-CN.md). Select one main program and its matching I²C driver for each build.
 - **Arduino IDE:** open [esp32/paw_bridge/paw_bridge.ino](esp32/paw_bridge/paw_bridge.ino). Select Adafruit Feather ESP32-S3 No PSRAM and enable USB CDC on boot. Copy `config.example.h` to `config.h`; set your network/device key and confirm scale/upload settings. Never commit `config.h`. Monitor uses 115200.
 - **Cloud API/source:** [../cloud](../cloud). The device key must match the cloud secret.
 
 ## Files
 
-- `atmega/main.example.c`: current 50 Hz acquisition example; add it only if the external project has no other main or conflicting Timer1 ISR.
-- `atmega/esp_link.c`, `esp_link.h`: nonblocking UART transmission.
+- `atmega/main.c`: 50 Hz acquisition with return commands, local thresholds, and display. `atmega/main.example.c` remains the IMU-only example.
+- `atmega/esp_link.c`, `esp_link.h`: interrupt-driven UART receive and transmit.
 - `atmega/i2c.c`: legacy ABI compatibility layer over LiZheng's unchanged `zl_version/i2c.c`. It converts bool results into existing status codes and retains START/read/write interfaces. LiZheng's code uses build-time `F_CPU` and 100 kHz; the old archive's clock argument is ignored. No linker wrap is needed.
 - `atmega/i2c.h`, `imu.h`, `lib_i2c_imu.a`: original interfaces/archive retained. Only `imu.o` is linked; the old `i2c.o` is excluded. Sensor configuration, IMU calls and UART protocol are unchanged.
 - `zl_version/timebase.c`: Timer0 millisecond clock for the driver's 5 ms timeout. Initialize it and enable interrupts before the first sensor transaction. Do not add a duplicate Timer0 ISR if the project already provides this timebase.

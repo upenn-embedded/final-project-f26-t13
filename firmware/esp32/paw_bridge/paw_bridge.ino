@@ -1,17 +1,20 @@
-/* Feather ESP32-S3 transport only: USART -> queue -> HTTPS.
+/* Feather ESP32-S3 transport: bidirectional UART and HTTPS.
  * Arduino-ESP32 3.x; uses its bundled cJSON, no extra Arduino library.
  */
 #include <Arduino.h>
 #include <WiFi.h>
+#include <WiFiMulti.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <cJSON.h>
 #include <esp_system.h>
 #include <time.h>
+#include <math.h>
 #include <atomic>
 #include "wire_protocol.h"
 #include "resample.h"
 #include "cloud_step_totals.h"
+#include "telemetry_epoch.h"
 #if __has_include("config.h")
 #include "config.h"
 #else
@@ -21,9 +24,11 @@
 static constexpr size_t BATCH_SAMPLES = 200; /* four-second batches reduce request overhead */
 static constexpr size_t QUEUE_SAMPLES = 1000; /* twenty seconds at 50 Hz; bounded, not permanent storage */
 static constexpr uint16_t SAMPLE_RATE = 50;
-static constexpr int8_t ATMEGA_RX_PIN = 9; /* Feather pad marked 9 */
-struct Received { paw_sample sample; uint32_t arrival; };
-static QueueHandle_t sampleQueue;
+static constexpr int8_t ATMEGA_RX_PIN = 9; /* Feather pad 9, existing link. */
+static constexpr int8_t ATMEGA_TX_PIN = 10; /* Feather pad 10, return link. */
+struct Received { paw_sample sample; uint32_t arrival, generation; };
+struct StatusReceived { paw_status status; uint32_t arrival, generation; Received imu; };
+static QueueHandle_t sampleQueue, statusQueue, commandAckQueue;
 static std::atomic<uint32_t> goodFrames{0}, badFrames{0}, queueDrops{0};
 static bool cloudHalted;
 static uint32_t sessionNumber;
@@ -31,7 +36,7 @@ static char espEpoch[18];
 /* Updated only by uploaderTask. These are server totals, not local estimates. */
 static paw_cloud_step_totals cloudSteps = {};
 static bool cloudStepsValid;
-static uint32_t cloudStepsUpdatedAt;
+static WiFiMulti wifiMulti;
 
 /* HTTPClient decodes chunked responses through writeToStream(). Cap memory
  * even if the server/proxy sends a missing or incorrect Content-Length.
@@ -51,6 +56,134 @@ public:
         return body.concat(reinterpret_cast<const char *>(p), n) ? n : 0;
     }
 };
+
+static struct {
+    bool active;
+    char id[37];
+    paw_command frame;
+    time_t expires;
+    uint8_t ack;
+} pendingCommand;
+
+static uint8_t uuidNibble(char digit) {
+    if (digit >= '0' && digit <= '9') return digit - '0';
+    if (digit >= 'a' && digit <= 'f') return digit - 'a' + 10;
+    return 0xff;
+}
+
+static bool uuidBytes(const char *text, uint8_t *out) {
+    if (!text || strlen(text) != 36) return false;
+    uint8_t byte = 0;
+    for (uint8_t pos = 0; pos < 36;) {
+        if (pos == 8 || pos == 13 || pos == 18 || pos == 23) {
+            if (text[pos++] != '-') return false;
+            continue;
+        }
+        uint8_t high = uuidNibble(text[pos++]);
+        uint8_t low = uuidNibble(text[pos++]);
+        if (high > 15 || low > 15) return false;
+        out[byte++] = (high << 4) | low;
+    }
+    return true;
+}
+
+static time_t commandExpiry(const cJSON *item) {
+    const char *text = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(item, "expires_at"));
+    if (!text || strlen(text) != 24 || text[19] != '.' || text[23] != 'Z') return 0;
+    struct tm utc = {};
+    const char *end = strptime(text, "%Y-%m-%dT%H:%M:%S", &utc);
+    /* configTzTime sets UTC0 so mktime interprets this server timestamp as UTC. */
+    return end == text + 19 ? mktime(&utc) : 0;
+}
+
+static bool readBpmLimit(const cJSON *item, uint8_t flag, uint16_t &value, uint8_t &flags) {
+    if (!item) return true;
+    if (!cJSON_IsNumber(item) || item->valuedouble < 1 || item->valuedouble > 400 ||
+        item->valuedouble != item->valueint) return false;
+    value = item->valueint;
+    flags |= flag;
+    return true;
+}
+
+static bool encodeCloudCommand(const cJSON *item, const char *id, paw_command &command) {
+    const char *type = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(item, "type"));
+    if (!type || !uuidBytes(id, command.id)) return false;
+    if (strcmp(type, "test_buzzer") == 0) {
+        command.type = PAW_TEST_BUZZER;
+        return true;
+    }
+    if (strcmp(type, "set_thresholds") != 0) return false;
+    command.type = PAW_SET_THRESHOLDS;
+    const cJSON *payload = cJSON_GetObjectItemCaseSensitive(item, "payload");
+    if (!cJSON_IsObject(payload)) return false;
+
+    const cJSON *enabled = cJSON_GetObjectItemCaseSensitive(payload, "thresholdsEnabled");
+    if (enabled) {
+        if (!cJSON_IsBool(enabled)) return false;
+        command.flags |= PAW_HAS_ENABLED;
+        if (cJSON_IsTrue(enabled)) command.flags |= PAW_THRESHOLDS_ENABLED;
+    }
+    const cJSON *temperature = cJSON_GetObjectItemCaseSensitive(payload, "temperatureHighC");
+    if (temperature) {
+        if (!cJSON_IsNumber(temperature) || temperature->valuedouble < -20 ||
+            temperature->valuedouble > 80) return false;
+        command.high_centi_c = (int16_t)lround(temperature->valuedouble * 100.0);
+        command.flags |= PAW_HAS_TEMP_LIMIT;
+    }
+    return readBpmLimit(cJSON_GetObjectItemCaseSensitive(payload, "heartRateLowBpm"),
+                        PAW_HAS_LOW_LIMIT, command.low_bpm, command.flags) &&
+           readBpmLimit(cJSON_GetObjectItemCaseSensitive(payload, "heartRateHighBpm"),
+                        PAW_HAS_HIGH_LIMIT, command.high_bpm, command.flags);
+}
+
+static void acknowledgeAtmega() {
+    paw_ack reply;
+    if (xQueueReceive(commandAckQueue, &reply, 0) != pdTRUE || !pendingCommand.active) return;
+    if (memcmp(reply.id, pendingCommand.frame.id, PAW_COMMAND_ID_SIZE) != 0) return;
+    if (reply.result != PAW_ACK_APPLIED && reply.result != PAW_ACK_REJECTED) return;
+    pendingCommand.ack = reply.result;
+    Serial.printf("[Return] ATmega %s command %s\n",
+                  reply.result == PAW_ACK_APPLIED ? "applied" : "rejected", pendingCommand.id);
+}
+
+/* Called only after the device telemetry receipt was accepted. Any pending
+ * ACK was included in that same immutable request, including its retries. */
+static void handleCloudCommands(const cJSON *commands) {
+    const time_t now = time(nullptr);
+    if (pendingCommand.ack || (pendingCommand.active && pendingCommand.expires <= now)) {
+        pendingCommand = {};
+    }
+    if (!cJSON_IsArray(commands)) return;
+    const cJSON *item;
+    cJSON_ArrayForEach(item, commands) {
+        const char *id = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(item, "id"));
+        if (!id || (pendingCommand.active && strcmp(id, pendingCommand.id) != 0)) continue;
+        const time_t expires = commandExpiry(item);
+        if (expires <= now) continue;
+        paw_command command = {};
+        if (!encodeCloudCommand(item, id, command)) continue;
+        pendingCommand.active = true;
+        pendingCommand.frame = command;
+        pendingCommand.expires = expires;
+        memcpy(pendingCommand.id, id, sizeof pendingCommand.id);
+        uint8_t frame[PAW_FRAME_SIZE];
+        paw_encode_command(frame, &pendingCommand.frame);
+        Serial1.write(frame, sizeof frame);
+        Serial.printf("[Return] Sent command %s\n", pendingCommand.id);
+        break;
+    }
+}
+
+static void sendStepTotals(const paw_cloud_step_totals &totals) {
+    if (totals.lifetime > UINT32_MAX) return;
+    const paw_steps steps = {(uint32_t)totals.today, (uint32_t)totals.week,
+                            (uint32_t)totals.lifetime, (uint32_t)totals.boot};
+    uint8_t frame[PAW_FRAME_SIZE];
+    paw_encode_steps(frame, &steps);
+    Serial1.write(frame, sizeof frame);
+    Serial.printf("[Return] TODAY=%lu WEEK=%lu\n", (unsigned long)steps.today,
+                  (unsigned long)steps.week);
+}
 
 static String bootName(uint32_t boot) {
     char text[20]; snprintf(text, sizeof text, "avr-%08lx", (unsigned long)boot);
@@ -109,26 +242,58 @@ static String inferenceBody(const paw_sample *samples) {
     return body;
 }
 
-static String telemetryBody(const Received &last) {
+static String telemetryBody(const Received &last, const paw_status &status, uint32_t generation) {
     const paw_sample &s = last.sample;
-    bool fresh = (uint32_t)(millis() - last.arrival) <= 1500;
+    bool fresh = last.generation == generation && s.boot == status.boot && s.rate_hz == SAMPLE_RATE &&
+                 (uint32_t)(millis() - last.arrival) <= 1500;
+    bool heartValid = (status.valid & PAW_BPM_VALID) && status.bpm >= 1 && status.bpm <= 400;
+    bool tempValid = (status.valid & PAW_TEMP_VALID) &&
+                     status.centi_c >= -4000 && status.centi_c <= 12500;
+    bool gpsValid = (status.valid & PAW_GPS_VALID) &&
+                    status.latitude_e6 >= -90000000 && status.latitude_e6 <= 90000000 &&
+                    status.longitude_e6 >= -180000000 && status.longitude_e6 <= 180000000;
     String body; body.reserve(1200);
     body = "{\"schema_version\":1,\"device_id\":\"paw-collar-01\",\"boot_id\":\"";
-    body += bootName(s.boot) + "\",\"seq\":" + String(s.seq);
-    body += ",\"uptime_ms\":" + String(s.time_ms);
+    /* EEPROM erase can reuse an AVR boot counter. Distinguish observations of
+     * that counter both within this ESP boot and across ESP reboots.
+     */
+    body += bootName(status.boot) + "-" + espEpoch + "-" + String(generation) + "\",\"seq\":" + String(status.seq);
+    body += ",\"uptime_ms\":" + String(status.time_ms);
     body += ",\"recorded_at\":null,\"source\":\"device\",\"sensors\":{\"imu\":{\"valid\":";
     body += fresh ? "true" : "false";
-    body += ",\"sample_rate_hz\":50,\"accel_g\":";
+    body += fresh ? ",\"sample_rate_hz\":50,\"accel_g\":" : ",\"sample_rate_hz\":0,\"accel_g\":";
     if (fresh) appendVector(body, s, 0); else body += "null";
     body += ",\"gyro_dps\":";
     if (fresh) appendVector(body, s, 3); else body += "null";
-    body += "},\"heart_rate\":{\"valid\":false,\"bpm\":null},";
-    body += "\"temperature\":{\"valid\":false,\"celsius\":null},";
-    body += "\"gps\":{\"valid\":false,\"latitude\":null,\"longitude\":null}},";
-    body += "\"step_count\":null,\"alarms\":{\"temperature_high\":false,";
-    body += "\"heart_rate_low\":false,\"heart_rate_high\":false},";
-    body += "\"battery_mv\":null,\"rssi_dbm\":" + String(WiFi.RSSI());
-    body += ",\"command_acks\":[]}";
+    body += "},\"heart_rate\":{\"valid\":";
+    body += heartValid ? "true" : "false";
+    body += ",\"bpm\":";
+    if (heartValid) body += String(status.bpm); else body += "null";
+    body += "},\"temperature\":{\"valid\":";
+    body += tempValid ? "true" : "false";
+    body += ",\"celsius\":";
+    if (tempValid) body += String(status.centi_c / 100.0, 2); else body += "null";
+    body += "},\"gps\":{\"valid\":";
+    body += gpsValid ? "true" : "false";
+    body += ",\"latitude\":";
+    if (gpsValid) body += String(status.latitude_e6 / 1000000.0, 6); else body += "null";
+    body += ",\"longitude\":";
+    if (gpsValid) body += String(status.longitude_e6 / 1000000.0, 6); else body += "null";
+    body += "}},";
+    body += "\"step_count\":null,\"alarms\":{\"temperature_high\":";
+    body += status.valid & PAW_TEMP_ALARM ? "true" : "false";
+    body += ",\"heart_rate_low\":";
+    body += status.valid & PAW_LOW_BPM_ALARM ? "true" : "false";
+    body += ",\"heart_rate_high\":";
+    body += status.valid & PAW_HIGH_BPM_ALARM ? "true" : "false";
+    body += "},\"battery_mv\":null,\"rssi_dbm\":" + String(WiFi.RSSI());
+    body += ",\"command_acks\":[";
+    if (pendingCommand.ack) {
+        body += "{\"id\":\"" + String(pendingCommand.id) + "\",\"status\":\"";
+        body += pendingCommand.ack == PAW_ACK_APPLIED ? "applied" : "rejected";
+        body += "\"}";
+    }
+    body += "]}";
     return body;
 }
 
@@ -179,11 +344,7 @@ static bool upload(const char *path, const String &body, bool telemetry) {
                 if (code == 200 && root) {
                     if (telemetry) {
                         responseOK = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root, "accepted"));
-                        cJSON *commands = cJSON_GetObjectItemCaseSensitive(root, "commands");
-                        if (cJSON_IsArray(commands) && cJSON_GetArraySize(commands)) {
-                            Serial.printf("[Commands] %d pending; upstream-only build, no execution/ACK.\n",
-                                          cJSON_GetArraySize(commands));
-                        }
+                        if (responseOK) handleCloudCommands(cJSON_GetObjectItemCaseSensitive(root, "commands"));
                     } else if (inference) {
                         cJSON *label = cJSON_GetObjectItemCaseSensitive(root, "label");
                         cJSON *score = cJSON_GetObjectItemCaseSensitive(root, "confidence");
@@ -206,7 +367,7 @@ static bool upload(const char *path, const String &body, bool telemetry) {
                                 && paw_cloud_step_update(&cloudSteps, lifetime->valuedouble,
                                     today->valuedouble, week->valuedouble, boot->valuedouble);
                             if (cloudStepsValid) {
-                                cloudStepsUpdatedAt = millis();
+                                sendStepTotals(cloudSteps);
                                 Serial.printf("[Steps] lifetime=%llu today=%llu week=%llu esp_boot=%llu session=%.0f\n",
                                     (unsigned long long)cloudSteps.lifetime, (unsigned long long)cloudSteps.today,
                                     (unsigned long long)cloudSteps.week, (unsigned long long)cloudSteps.boot,
@@ -248,9 +409,41 @@ static bool upload(const char *path, const String &body, bool telemetry) {
 
 static bool cloudConfigOK() {
     return IMU_SCALE_CONFIRMED && ACCEL_G_PER_LSB > 0 && GYRO_DPS_PER_LSB > 0
-        && strcmp(WIFI_SSID, "YOUR_WIFI_SSID") != 0
         && strlen(DEVICE_API_KEY) >= 32
         && strstr(ROOT_CA_PEM, "PASTE_TRUSTED_ROOT_CA_HERE") == nullptr;
+}
+
+static bool configureKnownNetworks() {
+    size_t count = 0;
+    for (const auto &network : WIFI_NETWORKS) {
+        if (!network.ssid || !network.ssid[0]
+            || strcmp(network.ssid, "YOUR_WIFI_SSID") == 0) continue;
+        if (!wifiMulti.addAP(network.ssid, network.password)) {
+            Serial.printf("[WiFi] Could not register network: %s\n", network.ssid);
+            return false;
+        }
+        ++count;
+    }
+    Serial.printf("[WiFi] %u saved networks configured.\n", (unsigned)count);
+    return count != 0;
+}
+
+/* Scanning/connecting can block for seconds. Keep it off loop() so UART
+ * reception continues, and off the uploader so retries also work without data.
+ */
+static void wifiTask(void *) {
+    bool wasConnected = false;
+    for (;;) {
+        const bool connected = wifiMulti.run(8000) == WL_CONNECTED;
+        if (connected && !wasConnected) {
+            Serial.printf("[WiFi] Connected to %s; IP=%s RSSI=%d\n",
+                          WiFi.SSID().c_str(), WiFi.localIP().toString().c_str(), WiFi.RSSI());
+        } else if (!connected) {
+            Serial.println("[WiFi] No saved network connected; retrying available networks.");
+        }
+        wasConnected = connected;
+        vTaskDelay(pdMS_TO_TICKS(connected ? 1000 : 2000));
+    }
 }
 
 static void uploaderTask(void *) {
@@ -258,21 +451,38 @@ static void uploaderTask(void *) {
     size_t count = 0;
     bool havePrevious = false;
     paw_sample previous = {};
+    uint32_t previousGeneration = 0;
     String session;
     uint32_t batchSeq = 0;
+    bool sentStatus = false;
+    uint32_t lastStatusGeneration = 0, lastStatusSeq = 0, lastTelemetryAt = 0;
     for (;;) {
-        Received received;
-        if (xQueueReceive(sampleQueue, &received, pdMS_TO_TICKS(1000)) != pdTRUE) {
-            continue; /* no fabricated readings/heartbeats without MCU samples */
+        acknowledgeAtmega();
+        StatusReceived latest = {};
+        bool haveStatus = xQueuePeek(statusQueue, &latest, 0) == pdTRUE;
+        const uint32_t now = millis();
+        if (CLOUD_UPLOAD_ENABLED && !cloudHalted && haveStatus &&
+            now - latest.arrival <= 1500 &&
+            (!sentStatus || lastStatusGeneration != latest.generation ||
+             (lastStatusSeq != latest.status.seq && now - lastTelemetryAt >= 4000))) {
+            sentStatus = true;
+            lastStatusGeneration = latest.generation;
+            lastStatusSeq = latest.status.seq;
+            lastTelemetryAt = now;
+            const String telemetry = telemetryBody(latest.imu, latest.status, latest.generation);
+            (void)upload("/api/v1/telemetry", telemetry, true);
         }
+        Received received;
+        if (xQueueReceive(sampleQueue, &received, pdMS_TO_TICKS(250)) != pdTRUE) continue;
         if (!CLOUD_UPLOAD_ENABLED || cloudHalted) continue;
         const paw_sample &s = received.sample;
         if (s.rate_hz != SAMPLE_RATE) {
             Serial.println("[Drop] Expected measured 50 Hz; reflash ATmega first; do not relabel another rate.");
             havePrevious = false; count = 0; continue;
         }
-        if (havePrevious && s.boot == previous.boot && s.seq == previous.seq) continue;
-        bool consecutive = havePrevious && s.boot == previous.boot
+        const bool sameGeneration = havePrevious && received.generation == previousGeneration;
+        if (sameGeneration && s.seq == previous.seq) continue;
+        bool consecutive = sameGeneration
             && s.seq > previous.seq && s.seq == previous.seq + 1
             && s.time_ms > previous.time_ms && s.time_ms == previous.time_ms + 20;
         if (!consecutive) {
@@ -280,6 +490,7 @@ static void uploaderTask(void *) {
             session = newSession(s.boot); batchSeq = 0; count = 0;
         }
         previous = s; havePrevious = true;
+        previousGeneration = received.generation;
         batch[count++] = s;
         if (count != BATCH_SAMPLES) continue;
         /* Each JSON is serialized once. Never rebuild a retry with a new RSSI,
@@ -289,13 +500,22 @@ static void uploaderTask(void *) {
                       (unsigned long)batchSeq, (unsigned)BATCH_SAMPLES,
                       (unsigned)uxQueueMessagesWaiting(sampleQueue), session.c_str());
         const uint32_t uploadStarted = millis();
-        const String telemetry = telemetryBody(received);
         bool stepsOK;
         { // Release the large step JSON before serializing the behavior window.
             const String steps = stepBody(batch, session, batchSeq);
             stepsOK = upload("/api/v1/steps", steps, false);
         }
-        if (!cloudHalted) (void)upload("/api/v1/telemetry", telemetry, true);
+        /* Old MCU builds send IMU frames only. Keep their batch telemetry. */
+        haveStatus = xQueuePeek(statusQueue, &latest, 0) == pdTRUE;
+        if (!cloudHalted && (!haveStatus || latest.generation < received.generation) &&
+            !(sentStatus && lastStatusGeneration >= received.generation)) {
+            paw_status legacy = {};
+            legacy.boot = s.boot;
+            legacy.seq = s.seq;
+            legacy.time_ms = s.time_ms;
+            const String telemetry = telemetryBody(received, legacy, received.generation);
+            (void)upload("/api/v1/telemetry", telemetry, true);
+        }
         if (!cloudHalted && stepsOK) {
             Serial.println("[Behavior input] raw=50Hz -> linear resample=100Hz; 51 raw samples -> 100 model rows; simulation only.");
             const String inference = inferenceBody(batch);
@@ -316,16 +536,24 @@ void setup() {
     snprintf(espEpoch, sizeof espEpoch, "%08lx%08lx",
              (unsigned long)esp_random(), (unsigned long)esp_random());
     sampleQueue = xQueueCreate(QUEUE_SAMPLES, sizeof(Received));
-    if (!sampleQueue) { Serial.println("[STOP] Queue allocation failed."); for (;;) delay(1000); }
+    statusQueue = xQueueCreate(1, sizeof(StatusReceived));
+    commandAckQueue = xQueueCreate(1, sizeof(paw_ack));
+    if (!sampleQueue || !statusQueue || !commandAckQueue) {
+        Serial.println("[STOP] Queue allocation failed."); for (;;) delay(1000);
+    }
     Serial1.setRxBufferSize(4096);
-    Serial1.begin(PAW_UART_BAUD, SERIAL_8N1, ATMEGA_RX_PIN, -1); /* GPIO9 RX; no TX pin */
+    Serial1.begin(PAW_UART_BAUD, SERIAL_8N1, ATMEGA_RX_PIN, ATMEGA_TX_PIN);
     if (CLOUD_UPLOAD_ENABLED) {
-        cloudHalted = !cloudConfigOK();
+        cloudHalted = !cloudConfigOK() || !configureKnownNetworks();
         if (cloudHalted) Serial.println("[Config] Fill config.h, CA and verified IMU scales; UART remains active.");
         else {
-            WiFi.mode(WIFI_STA); WiFi.setAutoReconnect(true);
-            WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-            configTime(0, 0, "pool.ntp.org", "time.nist.gov");
+            WiFi.mode(WIFI_STA);
+            WiFi.setAutoReconnect(false); /* WiFiMulti owns reconnection/failover. */
+            configTzTime("UTC0", "pool.ntp.org", "time.nist.gov");
+            if (xTaskCreate(wifiTask, "wifi_multi", 4096, nullptr, 1, nullptr) != pdPASS) {
+                cloudHalted = true;
+                Serial.println("[STOP] WiFi task allocation failed; UART remains active.");
+            }
         }
      } else Serial.println("[UART-only] Cloud disabled in config; expect real raw IMU frames below.");
     if (xTaskCreate(uploaderTask, "https_upload", 24576, nullptr, 1, nullptr) != pdPASS) {
@@ -335,17 +563,46 @@ void setup() {
 
 void loop() {
     static paw_parser parser = {};
+    static TelemetryEpoch epoch;
     static uint32_t lastLog;
     static paw_sample last = {};
     static uint32_t lastArrival;
+    static bool haveImu;
+    static bool haveStatus;
+    static uint32_t statusFrames, statusArrival;
+    static paw_status status = {};
     while (Serial1.available()) {
         uint8_t next = (uint8_t)Serial1.read();
-        paw_sample s;
-        int result = paw_feed(&parser, next, &s);
+        int result = paw_feed_frame(&parser, next);
         if (result < 0) { ++badFrames; continue; }
         if (!result) continue;
+        if (result == PAW_ACK_FRAME) {
+            paw_ack reply;
+            paw_unpack_ack(parser.bytes, &reply);
+            xQueueOverwrite(commandAckQueue, &reply);
+            continue;
+        }
+        if (result == PAW_STATUS_FRAME) {
+            paw_unpack_status(parser.bytes, &status);
+            if (epoch.observe(status.boot, status.seq)) haveImu = false;
+            statusArrival = millis();
+            ++statusFrames;
+            haveStatus = true;
+            StatusReceived latest = {status, statusArrival, epoch.generation, {}};
+            if (haveImu) latest.imu = {last, lastArrival, epoch.generation};
+            xQueueOverwrite(statusQueue, &latest);
+            continue;
+        }
+        if (result != PAW_IMU_FRAME) continue;
+        paw_sample s;
+        paw_unpack_sample(parser.bytes, &s);
+        if (epoch.observe(s.boot, s.seq) && haveStatus) {
+            xQueueReset(statusQueue);
+            haveStatus = false;
+        }
+        haveImu = true;
         ++goodFrames; last = s; lastArrival = millis();
-        Received received = {s, lastArrival};
+        Received received = {s, lastArrival, epoch.generation};
         if (xQueueSend(sampleQueue, &received, 0) != pdTRUE) ++queueDrops;
     }
     if (millis() - lastLog >= 1000) {
@@ -355,6 +612,19 @@ void loop() {
             (unsigned long)queueDrops.load(), (unsigned long)(millis() - lastArrival),
             (unsigned long)last.seq, last.raw[0], last.raw[1], last.raw[2],
             last.raw[3], last.raw[4], last.raw[5]);
+        if (haveStatus && millis() - statusArrival <= 1500) {
+            Serial.printf("[Sensors] frames=%lu seq=%lu temp_c=",
+                          (unsigned long)statusFrames, (unsigned long)status.seq);
+            if (status.valid & PAW_TEMP_VALID) Serial.printf("%.2f", status.centi_c / 100.0);
+            else Serial.print("NA");
+            Serial.print(" bpm=");
+            if (status.valid & PAW_BPM_VALID) Serial.print(status.bpm);
+            else Serial.print("NA");
+            if (status.valid & PAW_GPS_VALID)
+                Serial.printf(" gps_fix=1 lat=%.6f lon=%.6f\n",
+                              status.latitude_e6 / 1000000.0, status.longitude_e6 / 1000000.0);
+            else Serial.println(" gps_fix=0");
+        }
     }
     delay(1);
 }

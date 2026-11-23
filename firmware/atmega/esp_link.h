@@ -1,12 +1,14 @@
 #ifndef ESP_LINK_H
 #define ESP_LINK_H
+
+#include <stdbool.h>
 #include "../esp32/paw_bridge/wire_protocol.h"
 
-/* USART0: J201 pin 2 PD1/TXD0 -> shifter B1/A1 -> ESP GPIO9 (silkscreen 9).
- * TX-only; no return wire is connected in the current wiring plan.
- * Call init before sei(); call try_send from main context only.
- */
+/* USART0 38400 8N1: J201-2/PD1 TXD0, J201-1/PD0 RXD0. */
 void esp_link_init(void);
 uint8_t esp_link_try_send(const paw_sample *sample);
+uint8_t esp_link_try_send_status(const paw_status *status);
+bool esp_link_try_ack(const paw_ack *ack);
+int esp_link_poll(uint8_t frame[PAW_FRAME_SIZE]);
 extern volatile uint16_t esp_link_dropped;
 #endif
