@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
-import { createStepState, processStepBatch, STEP_ALGORITHM_VERSION } from "./steps/step-runtime.mjs";
+import { createStepState, processStepBatch, STEP_ALGORITHM_VERSION, type StepState } from "./steps/step-runtime.mjs";
+import { ACTIVITY_MODEL, classifyActivity, createActivityState, type ActivityState } from "./activity/activity-runtime.mjs";
 import { ApiError } from "./paw-http";
 import { DEVICE_ID } from "./paw-contract";
 import type { StepBatch, StepSnapshot } from "./step-contract";
@@ -118,23 +119,27 @@ export async function acceptStepBatch(input: StepBatch) {
   if (row && Math.abs(input.start_time_ms - row.next_time_ms) > 0.01) {
     throw new ApiError(409, "step_time_gap", "Batches must be contiguous on the sampling clock. Start a new session after lost samples.");
   }
-  const state = row ? JSON.parse(row.state_json) : createStepState(input.sampleRateHz);
-  // Preserve saved counts and filter history when returning to v1. Discard
-  // only gait candidates and partial crossings captured under the v2 rules.
-  if (state.algorithmVersion === "paw-dsp-2" && STEP_ALGORITHM_VERSION === "paw-dsp-1") {
-    Object.assign(state, {
-      algorithmVersion: STEP_ALGORITHM_VERSION, threshold: Math.max(0.025, state.threshold),
-      phase: 0, peakValue: 0, peakIndex: 0, crossingIndex: null, candidates: [],
-      confirmed: false, lastCandidate: null, lastPeriodicity: 0,
-    });
-  }
+  const saved: StepState & { activity?: ActivityState } = row ? JSON.parse(row.state_json) : createStepState(input.sampleRateHz);
+  const { activity: savedActivity, ...savedSteps } = saved;
+  // Start fresh ICA filters while preserving saved steps and the sampling clock.
+  const state = ["paw-dsp-1", "paw-dsp-2", "paw-dsp-3"].includes(saved.algorithmVersion)
+    ? { ...createStepState(input.sampleRateHz), totalSteps: saved.totalSteps, sampleCount: saved.sampleCount }
+    : savedSteps;
   if (state.algorithmVersion !== STEP_ALGORITHM_VERSION) throw new ApiError(409, "step_algorithm_changed", "The step algorithm was updated. Start a new session.");
+  const activityState = savedActivity?.modelId === ACTIVITY_MODEL.id && savedActivity.sampleRateHz === input.sampleRateHz
+    ? savedActivity : createActivityState(input.sampleRateHz);
   const output = processStepBatch(input.samples, input.sampleRateHz, state);
+  const activity = classifyActivity(input.samples, input.sampleRateHz, activityState, output.result);
   const now = new Date().toISOString();
   const end = input.start_time_ms + input.samples.length * 1000 / input.sampleRateHz;
   const result: StepSnapshot = { ...output.result, boot_id: bootId, experimental: true, device_id: DEVICE_ID, session_id: input.session_id, seq: input.seq,
     source: input.source, start_time_ms: input.start_time_ms, end_time_ms: end,
-    sampleRateHz: input.sampleRateHz, created_at: now };
+    sampleRateHz: input.sampleRateHz, created_at: now, activity: activity.result };
+  const observation = {
+    ...activity.result, device_id: DEVICE_ID, source: input.source,
+    windowStartAt: new Date(Date.parse(now) - (end - input.start_time_ms)).toISOString(),
+    windowEndAt: now, timingBasis: "server_received",
+  };
   const previousSeq = row?.last_seq ?? -1;
   const previousTime = row?.next_time_ms ?? input.start_time_ms;
   const guard = "device_id=? AND session_id=? AND last_seq=? AND next_time_ms=? AND source=? AND sample_rate_hz=?";
@@ -149,11 +154,18 @@ export async function acceptStepBatch(input: StepBatch) {
         .bind(DEVICE_ID, input.session_id, input.seq, hash, JSON.stringify(result), now, ...guardArgs),
       db.prepare(`UPDATE paw_step_sessions SET last_seq=?,next_time_ms=?,state_json=?,result_json=?,updated_at=? WHERE ${guard}
         AND EXISTS(SELECT 1 FROM paw_step_batches WHERE device_id=? AND session_id=? AND seq=? AND payload_hash=?)`)
-        .bind(input.seq, end, JSON.stringify(output.state), JSON.stringify(result), now, ...guardArgs, DEVICE_ID, input.session_id, input.seq, hash),
+        .bind(input.seq, end, JSON.stringify({ ...output.state, activity: activity.state }), JSON.stringify(result), now, ...guardArgs, DEVICE_ID, input.session_id, input.seq, hash),
       db.prepare(`INSERT OR IGNORE INTO paw_step_ledger(device_id,session_id,seq,source,boot_id,added_steps,session_steps,received_at)
         SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM paw_step_batches WHERE device_id=? AND session_id=? AND seq=? AND payload_hash=?)`)
         .bind(DEVICE_ID, input.session_id, input.seq, input.source, bootId, result.addedSteps, result.totalSteps, now,
           DEVICE_ID, input.session_id, input.seq, hash),
+      db.prepare(`INSERT OR IGNORE INTO paw_inference(id,device_id,created_at,source,body_json)
+        SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM paw_step_sessions
+          WHERE device_id=? AND session_id=? AND last_seq=? AND next_time_ms=? AND updated_at=?)`)
+        .bind(`${ACTIVITY_MODEL.id}:${input.session_id}:${input.seq}`, DEVICE_ID, now, input.source, JSON.stringify(observation),
+          DEVICE_ID, input.session_id, input.seq, end, now),
+      db.prepare("DELETE FROM paw_inference WHERE device_id=? AND rowid IN (SELECT rowid FROM paw_inference WHERE device_id=? ORDER BY created_at DESC,rowid DESC LIMIT -1 OFFSET 1000)")
+        .bind(DEVICE_ID, DEVICE_ID),
       db.prepare("DELETE FROM paw_step_batches WHERE rowid IN (SELECT rowid FROM paw_step_batches ORDER BY created_at DESC,rowid DESC LIMIT -1 OFFSET 20000)"),
     ]);
     if (!changes[2].meta.changes) {

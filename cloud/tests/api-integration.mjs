@@ -158,7 +158,7 @@ try {
 }
 
 const rawSession = `steps-${fixtureBoot}`;
-const raw = Array.from({ length: 250 }, (_, i) => [0, 0, 1 + .25 * Math.sin(2 * Math.PI * 2 * i / 50), 0, 0, 0]);
+const raw = Array.from({ length: 250 }, (_, i) => [0, 0, 1 + .45 * Math.sin(2 * Math.PI * 2 * i / 50), 0, 0, 0]);
 const rawBody = { device_id: "paw-collar-01", session_id: rawSession, seq: 0, start_time_ms: 0, sampleRateHz: 50, source: "device", samples: raw };
 const stepFirst = await request("/api/v1/steps", { method: "POST", body: rawBody });
 const stepRetry = await request("/api/v1/steps", { method: "POST", body: rawBody });
@@ -172,20 +172,32 @@ dashboard = await request("/api/v1/dashboard");
 assert.equal(dashboard.stepCounter.latest.totalSteps, stepSecond.totalSteps);
 pass("streaming raw IMU counts at 50 Hz, survives retries and rejects sampling gaps");
 
-const windowEnd = new Date(Date.now() - 2000).toISOString();
-const behavior = { device_id: "paw-collar-01", source: "simulation", sampleRateHz: 100,
-  referenceMeanMetadata: true, recorded_at: windowEnd,
-  samples: Array.from({ length: 100 }, (_, i) => [0, 0, 1 + .2 * Math.sin(2 * Math.PI * 2 * i / 100), 0, 0, 0]) };
+assert.equal(stepSecond.activity.modelId, "paw-activity-1");
+assert.equal(dashboard.model.id, "paw-activity-1");
+assert.equal(dashboard.latestInference.modelId, "paw-activity-1");
+assert.ok(dashboard.activityLog.segments.some(segment => segment.source === "device"));
+
+const trace = Array.from({ length: 200 }, () => [0, 0, 1, 0, 0, 0]);
+const windowEnd = new Date(Date.now() - 4000).toISOString();
+const behavior = { device_id: "paw-collar-01", source: "replay", sampleRateHz: 50,
+  recorded_at: windowEnd, samples: trace };
 const behaviorFirst = await request("/api/v1/inference", { method: "POST", body: behavior });
-await request("/api/v1/inference", { method: "POST", body: { ...behavior, recorded_at: new Date(Date.parse(windowEnd) + 1000).toISOString() } });
+assert.equal(behaviorFirst.label, "Resting");
 await request("/api/v1/inference", { method: "POST", body: behavior });
+const legacy = await request("/api/v1/inference", { method: "POST", body: {
+  ...behavior, source: "simulation", sampleRateHz: 100, samples: trace.slice(0, 100), referenceMeanMetadata: true,
+} });
+assert.equal(legacy.label, "Resting");
+assert.equal(legacy.confidence, 0);
+assert.equal(legacy.previewOnly, true);
 dashboard = await request("/api/v1/dashboard");
-const segment = dashboard.activityLog.segments.find(s => s.source === "simulation" && s.label === behaviorFirst.label
-  && s.startAt === new Date(Date.parse(windowEnd) - 1000).toISOString());
+const segment = dashboard.activityLog.segments.find(s => s.source === "replay" && s.label === "Resting"
+  && s.startAt === new Date(Date.parse(windowEnd) - 4000).toISOString());
 assert.ok(segment);
-assert.equal(segment.durationSeconds, 2);
+assert.equal(segment.durationSeconds, 4);
 assert.equal(segment.timingBasis, "device_recorded");
-pass("behavior windows merge into a timed log without duplicate-duration inflation");
+assert.equal(dashboard.activityLog.segments.some(s => s.source === "simulation"), false);
+pass("live and replay activity use the same classifier and legacy previews stay out of the timeline");
 
 for (const path of ["/api/v1/commands", "/api/v1/settings", "/api/v1/inference", "/api/v1/steps", "/api/v1/telemetry"]) {
   await request(path, { method: "POST", body: {}, headers: { Authorization: "Bearer invalid-key-that-is-at-least-32-characters" }, expected: path === "/api/v1/commands" || path === "/api/v1/settings" ? 401 : 401 });

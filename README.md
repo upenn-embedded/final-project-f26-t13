@@ -198,7 +198,7 @@ The backend uses TypeScript API routes to validate the device key and payload, p
 | -------------------------- | ----------------------------------------------------------------------------------------------- |
 | `POST /api/v1/telemetry` | Accept device/sensor status and update dashboard readings.                                    |
 | `POST /api/v1/steps`     | Process continuous 50 Hz six-axis batches and return session steps and cadence.               |
-| `POST /api/v1/inference` | Run the behavior model on a 100×6 input window and return a behavior label and model scores. |
+| `POST /api/v1/inference` | Replay a four-second 50 Hz IMU window and return an activity label. |
 | `GET /api/v1/dashboard`  | Supply readings, step results, and behavior history to the web interface.                     |
 
 **Algorithms and where they run.**
@@ -206,11 +206,11 @@ The backend uses TypeScript API routes to validate the device key and payload, p
 
 | Location                                              | Algorithm / responsibility                                                                                                                                                                                                                                                                        |
 | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ATmega and ESP32 (device side)                        | Sensor acquisition, frame validation, unit conversion, and data forwarding. The ESP32 also performs temporary 50-to-100 Hz linear resampling for the behavior test.                                                                                                                               |
-| Cloudflare Workers (cloud edge): step counting        | `paw-dsp-1`, a streaming DSP algorithm: gravity compensation, smoothing, adaptive thresholds, peak/trough detection, and rhythm/periodicity checks. Eight regular candidates confirm a walking bout; rotation/impact gates reject unsuitable motion. State carries across continuous uploads.     |
-| Cloudflare Workers (backend): behavior classification | A pretrained **CNN + LSTM**, with **17 behavior classes** and **218,417 parameters**, exported to a JavaScript inference runtime. Conv1D layers extract motion patterns and LSTM layers process their temporal structure. [Model source](https://github.com/olayinkags/Dog-Movement-Recognition). |
+| ATmega and ESP32 (device side) | Sensor acquisition, frame validation, unit conversion, and data forwarding. |
+| Cloudflare Workers (cloud edge): step counting | `paw-ica-1` ports the ICA detector. The adapter selects 10 Hz acceleration from the 50 Hz stream and counts threshold crossings with hysteresis and minimum spacing. |
+| Cloudflare Workers (backend): behavior classification | `paw-activity-1` estimates rest and motion using the same 50 Hz stream, with repeated ICA detections as evidence of step-like movement. |
 
-For the current desktop behavior test, the ESP32 resamples the original 50 Hz stream onto a 100 Hz grid and submits one one-second window every four seconds. Requests use reference test metadata and are labeled **simulation**. Step counting continues to use original 50 Hz data. These tests demonstrate the complete data/model/display path; behavior accuracy on a dog and the resampling adaptation remain unvalidated. Current uploads use four-second batches, so the original one-second reporting and three-second creation-to-display targets remain open.
+The website saves one activity observation per accepted IMU batch. The Sprint 1 captures below show the earlier CNN+LSTM model's simulation labels. Dog-specific activity and end-to-end timing still require labeled measurements.
 
 **Evidence**
 
@@ -234,7 +234,7 @@ Cloud behavior results displayed with simulation labels:
 | [firmware/](firmware/README.md)                            | ATmega and ESP32 source, configuration template, and host tests.                                                      |
 | [Mac firmware handoff](firmware/MAC_HANDOFF.zh-CN.md)       | Add the firmware sources to the separately maintained MPLAB project.                                                 |
 | [Arduino sketch](firmware/esp32/paw_bridge/paw_bridge.ino) | UART reception, HTTPS uploads and behavior-input resampling.                                                          |
-| [cloud/](cloud/README.md)                                  | Website, API routes, database migrations, step DSP, and CNN + LSTM runtime. [Snapshot provenance](cloud/SNAPSHOT.md). |
+| [cloud/](cloud/README.md)                                  | Website, API routes, database migrations, ICA step counting, and IMU activity classification. [Snapshot provenance](cloud/SNAPSHOT.md). |
 | [validation/sprint-1/](validation/sprint-1)                | The three evidence images above.                                                                                      |
 
 - **Other sensor evidence**
@@ -263,7 +263,7 @@ Sprint 1 focused on getting that motion path through to the dashboard. The 60-se
 #### Progress over the past week
 
 - **End-to-end sensor telemetry demonstrated.** The ATmega328PB reads the LSM6DSO IMU, TMP117 contact temperature sensor, and DFRobot SEN0344 heart-rate module over I²C. It sends the readings over UART to the Feather ESP32-S3, which uploads them over Wi-Fi and HTTPS to Paw Pulse. The dashboard displayed **302 cumulative estimated steps**, **101 BPM**, and **21.6 °C** contact temperature. BPM was intermittent during earlier tests. The GPS acquired a fix outdoors. [TMP117 and BPM recovery commit](https://github.com/upenn-embedded/final-project-f26-t13/commit/1c1e9e2)
-- **Step counting algorithm.** The new cloud counter band-passes the acceleration magnitude (0.5–5 Hz), detects peaks with an adaptive threshold, and starts counting after four evenly spaced peaks instead of eight. It no longer restarts on one missed or extra peak, and it ignores small fast motions like panting. The dashboard displays the cloud-stored cumulative step total across device sessions. [Step storage commit](https://github.com/upenn-embedded/final-project-f26-t13/commit/0f33c15)
+- **Step counting and activity.** The cloud counts steps with our ICA step detector (`paw-ica-1`), applied to the 50 Hz stream decimated to 10 Hz. A rule-based classifier (`paw-activity-1`) labels each 4-second batch from orientation-independent features: dynamic acceleration, gyroscope RMS, and step cadence. The dashboard displays the cloud-stored cumulative step total across device sessions. [Step storage commit](https://github.com/upenn-embedded/final-project-f26-t13/commit/0f33c15)
 - **Prototype assembly.** The team soldered modules for the prototype. Zheng Li designed a three-layer enclosure in FreeCAD with overall dimensions of **6 × 8 × 4 cm**, sized to accommodate the breadboard, battery pack, and ATmega328PB development board. He also revised the heart-rate acquisition code and achieved stable BPM uploads through the ESP32 to the cloud.
 
   <img src="validation/sprint-2/enclosure-assembled-cad.png" alt="FreeCAD assembled view of the three-layer 6 by 8 by 4 cm prototype enclosure" width="640">

@@ -10,7 +10,7 @@ The dashboard is publicly readable. Only the owner may edit/publish the Site or 
 
 ## Features
 
-- Primary step dashboard and `/steps` recording lab: streaming DSP with adaptive amplitude, gait timing, periodicity checks, eight-candidate confirmation and rotation/impact rejection. Supports 25–200 Hz; start with 50 Hz.
+- Primary step dashboard and `/steps` recording lab: the team’s ICA detector, with a 10 Hz acceleration input adapter, hysteresis, and a minimum step interval. The device continues to send 50 Hz IMU data.
 - Timed behavior log: merge adjacent observed classifications, show start/end/duration, keep data gaps and sources distinct. Currently the most recent 500 inference windows, not a full-day archive.
 - IMU, heart rate, contact skin temperature, GPS fix, battery voltage and Wi-Fi RSSI; unavailable values remain null with validity flags.
 - Overview health log: the latest 20 heart-rate/skin-temperature records, device alarm flags, capture/receipt time and source. Device-only by default; replay/simulation can be shown explicitly. The history view and telemetry CSV provide additional retained records.
@@ -19,9 +19,9 @@ The dashboard is publicly readable. Only the owner may edit/publish the Site or 
 - Device alarms and separately identified optional cloud demo thresholds, initially disabled.
 - Queued start/stop/reset/test-buzzer/threshold commands, with expiry and explicit device acknowledgements.
 - Browser-local demonstration data, never uploaded or used to execute physical commands.
-- Executable CNN+LSTM behavior classifier with exported weights and preprocessing; `/model` accepts an uploaded 100 Hz six-axis window or an explicit synthetic reference check.
+- IMU activity classification from the live 50 Hz step stream. The owner can replay a four-second trace in `/model`.
 
-The neural model classifies behavior. The separate `paw-dsp-1` counter estimates forelimb steps directly from raw IMU cycles; see [algorithm and validation](docs/step-algorithm.md). No real-collar/animal validation has been performed. The neural export was compared with an independent NumPy implementation, not TensorFlow. See [model provenance](docs/model.md).
+The cloud runs [ICA step counting](docs/step-algorithm.md) and [IMU activity classification](docs/model.md). Dog-specific labels and step accuracy still require video-labeled validation.
 
 ## Architecture
 
@@ -30,13 +30,13 @@ Sensors -> ATmega328PB -> UART -> ESP32 -> HTTPS -> Sites API + D1
                                   ^                  |
                                   |--- commands -----|
                                                      -> Dashboard
-                                                     -> Behavior model
-                                                     -> Streaming step DSP
+                                                     -> Activity classifier
+                                                     -> ICA step counter
 ```
 
-ATmega owns sensor timing, local application logic and alarms; a local counter can independently supply its display. ESP32 handles network transport. Cloud DSP receives full raw batches for an independent count. The 100 ms buzzer deadline must not depend on cloud latency. Firmware is the student team's responsibility; none is generated here.
+ATmega owns sensor timing, local application logic and alarms; a local counter can independently supply its display. ESP32 handles network transport. The cloud receives full raw batches for an independent count. The 100 ms buzzer deadline must not depend on cloud latency. Firmware is the student team's responsibility; none is generated here.
 
-The proposal specifies 50 Hz acceleration. The released classifier requires 100 Hz six-axis input. Coordinate sampling or explicitly validate resampling; the API rejects a falsely relabeled 50 Hz window.
+The step counter and activity classifier both use the 50 Hz six-axis stream.
 
 ## Interfaces
 
@@ -50,13 +50,11 @@ Read the complete [ESP32 communication contract](docs/communication.md) for payl
 | POST | `/api/v1/settings` | Save dashboard settings |
 | POST | `/api/v1/alerts/{id}/ack` | Acknowledge an event; does not silence the physical buzzer |
 | GET | `/api/v1/export` | Export retained telemetry as CSV |
-| GET | `/api/v1/model` | Model metadata, supported breeds and latest inference |
-| POST | `/api/v1/inference` | Run a 100x6 behavior window and store its result |
+| GET | `/api/v1/model` | Activity categories, input format and latest observation |
+| POST | `/api/v1/inference` | Replay an IMU activity window |
 | GET/POST | `/api/v1/steps` | Read step status / process a contiguous raw IMU batch |
 
-Model input: `device_id`, `source`, `sampleRateHz:100`, `samples` (100 chronological rows `[ax,ay,az,gx,gy,gz]` in g and degrees/second), and `dogProfile` with `weightKg`, `ageMonths`, exact supported `breed`, `gender` (1/2), `neuteringStatus` (0/1). GET model metadata supplies the vocabulary. Gravity is retained. Supply `recorded_at` as the window end time to build an acquisition-time behavior log; otherwise it is explicitly labeled server receipt time.
-
-Only explicit simulation requests may use `referenceMeanMetadata:true` instead of a real dog profile. This is a numerical smoke test, not a valid real-dog prediction.
+For replay, send `source:"replay"`, `sampleRateHz:50` and 200 chronological rows of `[ax,ay,az,gx,gy,gz]` in g and degrees per second. See the [activity contract](docs/model.md).
 
 ## Development
 
@@ -66,9 +64,8 @@ Requires Node 22.13+ and pnpm 11.25.0. Vinext's `sites()` build integration is p
 pnpm install
 pnpm dev
 pnpm exec tsc --noEmit
-node tests/model.test.mjs
 node --experimental-strip-types --test tests/backend-contract.test.mjs
-node --experimental-strip-types --test tests/steps.test.mjs tests/step-store.test.mjs tests/activity-log.test.mjs
+node --experimental-strip-types --test tests/steps.test.mjs tests/step-store.test.mjs tests/activity-runtime.test.mjs tests/activity-log.test.mjs
 ```
 
 The optional host integration tool is `node scripts/simulate-device.mjs`. Configure `SITE_URL`, `PAW_DEVICE_API_KEY` and optionally `SIMULATOR_RECORDS` in the local environment. It sends clearly labeled simulated records and cannot acknowledge physical commands. It is not firmware.
@@ -77,4 +74,4 @@ The optional host integration tool is `node scripts/simulate-device.mjs`. Config
 
 Cloud tests do not establish sensor accuracy, dog step accuracy, battery life or the local alarm deadline. Created-to-display latency requires a synchronized device timestamp or measured clock offset; server receipt time alone is insufficient.
 
-The upstream model/code has no explicitly verified reuse license. Model weights execute server-side and inference requires authorization; retain source provenance and review permissions before redistributing the weights. Contact skin temperature is not core temperature; no medical diagnosis is provided.
+Contact skin temperature is not core temperature; no medical diagnosis is provided.

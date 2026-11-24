@@ -1,3 +1,4 @@
+import type { ActivityResult } from "./activity/activity-runtime.mjs";
 import { z } from "zod";
 import type { StepPeriods } from "./step-calendar.mjs";
 
@@ -27,6 +28,7 @@ export type StepSnapshot = {
   sampleCount: number; durationSeconds: number; cadenceSpm: number | null;
   status: "warming_up" | "counting" | "no_periodic_gait" | "motion_rejected";
   reasons: string[]; quality: { signalRmsG: number; periodicity: number; gyroRmsDps: number };
+  activity?: ActivityResult;
   pendingCandidates: number; stepDefinition: string;
 };
 

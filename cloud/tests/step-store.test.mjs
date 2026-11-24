@@ -8,6 +8,7 @@ import { stepBatchSchema } from "../lib/step-contract.ts";
 let source = readFileSync(new URL("../lib/step-store.ts", import.meta.url), "utf8")
   .replace('import { env } from "cloudflare:workers";', "const env = { get DB() { return globalThis.__stepTestDb; } };")
   .replace('from "./steps/step-runtime.mjs"', `from ${JSON.stringify(new URL("../lib/steps/step-runtime.mjs", import.meta.url).href)}`)
+  .replace('from "./activity/activity-runtime.mjs"', `from ${JSON.stringify(new URL("../lib/activity/activity-runtime.mjs", import.meta.url).href)}`)
   .replace('from "./step-calendar.mjs"', `from ${JSON.stringify(new URL("../lib/step-calendar.mjs", import.meta.url).href)}`)
   .replace('import { DEVICE_ID } from "./paw-contract";', 'const DEVICE_ID = "paw-collar-01";')
   .replace('import { ApiError } from "./paw-http";', "class ApiError extends Error { constructor(status,code,message) { super(message); this.status=status; this.code=code; } }");
@@ -37,7 +38,7 @@ function setup() {
 }
 function frame(overrides={}) {
   return stepBatchSchema.parse({ device_id:"paw-collar-01", session_id:"dog-1",seq:0,start_time_ms:0,sampleRateHz:50,source:"device",
-    samples: Array.from({length:250},(_,i) => [0,0,1+0.25*Math.sin(2*Math.PI*2*i/50),0,0,0]), ...overrides });
+    samples: Array.from({length:250},(_,i) => [0,0,1+0.45*Math.sin(2*Math.PI*2*i/50),0,0,0]), ...overrides });
 }
 test("step schema enforces six channels, bounded duration and finite samples",()=>{
   assert.equal(frame().samples.length,250);
@@ -54,6 +55,14 @@ test("same batch retries return the original count without advancing session",as
   assert.equal(a.totalSteps,b.totalSteps);
   assert.equal((await store.readStepCounter()).session.lastSeq,0);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM paw_step_batches").get().n,1);
+  assert.equal(a.activity.modelId, "paw-activity-1");
+  assert.equal(b.activity.label, a.activity.label);
+  const observations = db.prepare("SELECT body_json FROM paw_inference").all();
+  assert.equal(observations.length, 1);
+  const observation = JSON.parse(observations[0].body_json);
+  assert.equal(observation.label, a.activity.label);
+  assert.equal(observation.timingBasis, "server_received");
+  assert.equal(Date.parse(observation.windowEndAt) - Date.parse(observation.windowStartAt), 5000);
   await assert.rejects(store.acceptStepBatch(frame({samples:Array.from({length:250},()=>[0,0,1,0,0,0])})),e=>e.code==="step_sequence_conflict");
   db.close();
 });
@@ -87,21 +96,23 @@ test("a new session resets DSP state and a simulation cannot replace device resu
   db.close();
 });
 
-test("restored gait rules continue a v2 session without losing or duplicating steps",async()=>{
-  const db=setup();
-  const before=await store.acceptStepBatch(frame());
-  db.exec(`UPDATE paw_step_sessions SET
-    state_json=json_set(state_json,'$.algorithmVersion','paw-dsp-2'),
-    result_json=json_set(result_json,'$.algorithmVersion','paw-dsp-2')`);
-  const batch=frame({seq:1,start_time_ms:5000});
-  const after=await store.acceptStepBatch(batch);
-  assert.equal(after.algorithmVersion,"paw-dsp-1");
-  assert.ok(after.addedSteps>0);
-  assert.equal(after.sampleCount,500);
-  assert.equal(after.totalSteps,before.totalSteps+after.addedSteps);
-  assert.equal((await store.acceptStepBatch(batch)).duplicate,true);
-  assert.equal((await store.readStepCounter()).lifetimeSteps,after.totalSteps);
-  db.close();
+test("ICA continues saved DSP1, DSP2 and DSP3 sessions without losing or duplicating steps", async () => {
+  for (const version of ["paw-dsp-1", "paw-dsp-2", "paw-dsp-3"]) {
+    const db = setup();
+    const before = await store.acceptStepBatch(frame());
+    db.prepare(`UPDATE paw_step_sessions SET state_json=?,
+      result_json=json_set(result_json,'$.algorithmVersion',?)`)
+      .run(JSON.stringify({ algorithmVersion: version, totalSteps: before.totalSteps, sampleCount: before.sampleCount }), version);
+    const batch = frame({ seq: 1, start_time_ms: 5000 });
+    const after = await store.acceptStepBatch(batch);
+    assert.equal(after.algorithmVersion, "paw-ica-1");
+    assert.ok(after.addedSteps > 0);
+    assert.equal(after.sampleCount, 500);
+    assert.equal(after.totalSteps, before.totalSteps + after.addedSteps);
+    assert.equal((await store.acceptStepBatch(batch)).duplicate, true);
+    assert.equal((await store.readStepCounter()).lifetimeSteps, after.totalSteps);
+    db.close();
+  }
 });
 
 test("ESP32 boot totals survive sampling-session gaps and reset on a new ESP32 boot", async()=>{

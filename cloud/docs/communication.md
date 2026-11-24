@@ -126,7 +126,7 @@ The server retains pending status until an explicit acknowledgement arrives. Que
 | `POST /api/v1/settings` | Replace the complete settings object; `PATCH` is currently an alias with the same complete-body requirement |
 | `POST /api/v1/alerts/{id}/ack` | Acknowledge a displayed alert; no hardware action |
 | `GET /api/v1/export` | CSV export of the retained summary records |
-| `POST /api/v1/inference` | Separate model-window endpoint added by the model integration; refer to its model contract |
+| `POST /api/v1/inference` | Replay one activity window; see [activity classification](model.md) |
 
 Default configuration is `{ "deviceName": "Collar 01", "petName": "Your dog", "thresholdsEnabled": false, "temperatureHighC": 40, "heartRateLowBpm": 60, "heartRateHighBpm": 180 }`. Numeric thresholds are demonstration settings, not validated veterinary limits. Saving cloud settings does not automatically change MCU settings; a `set_thresholds` command and acknowledgement are required for device configuration. Explicit local alarm flags are displayed even when optional cloud threshold evaluation is disabled. Alerts preserve both their origin (`device` or `cloud`) and telemetry source (`device`, `replay` or `simulation`). Repeated active flags do not create one alarm per second; a new event is created after the condition clears and rises again.
 
@@ -136,9 +136,7 @@ D1 retains the latest 10,000 summary records, 1,000 alert events, approximately 
 
 Agree a UART configuration before implementing firmware; 115200 baud, 8 data bits, no parity and 1 stop bit is a practical initial setting to verify on the actual boards. Confirm common ground and voltage-level compatibility. The team should define framing, maximum frame size, checksum, timeout and acknowledgement behavior in its own firmware implementation. Summary messages are one per second; raw model samples need a separate stream. Avoid building a full 100-sample JSON body in the ATmega328PB's limited SRAM: stream sample frames and use ESP32's network transport buffering. Sensor interpretation and alarm decisions stay on the MCU or cloud; ESP32 only handles transport.
 
-The proposal currently requires acceleration at 50 Hz, while the candidate CNN/LSTM uses a 100-sample six-axis window intended to cover roughly one second at 100 Hz. A 50 Hz, 100-sample window lasts two seconds and must not be relabelled as a 100 Hz one-second window. Agree the required gyroscope acquisition and sample rate, or explicitly resample and validate model behavior. The one-second summary vector is for display and cannot reconstruct a full inference window.
-
-The deployed behavior model outputs behavior probabilities. The separate step endpoint below processes raw samples; a one-second summary vector cannot be used in its place. Summary `step_count` may remain null when the local MCU counter is not connected. Model integration must preserve unit conversions, channel order, scalers and dog metadata encoding, and display source and verification status.
+The ESP32 forwards the six-axis 50 Hz stream to the cloud. The same samples drive ICA step counting and activity classification. Summary telemetry cannot reconstruct a missing IMU window.
 
 ## Streaming cloud step count
 
@@ -158,13 +156,13 @@ Each request contains 0.5–10 seconds, at most 2,000 rows and 192 KiB JSON. Sta
 
 The next start time must equal `previous start_time_ms + previous row count * 1000 / sampleRateHz`. Rate and source cannot change in a session. Missing data, reordering and conflicting retries return 409 rather than inventing samples. A new session resets the session count and gait confirmation. The dashboard lifetime total sums all saved device session counts. Exact retries return the original result with `duplicate:true` and do not count twice. Recent batch identities are retained up to 20,000; older retries are rejected by the session sequence check.
 
-Responses include `totalSteps`, `addedSteps`, `cadenceSpm`, `status`, `pendingCandidates`, `quality`, `reasons`, sampling offsets and source. Eight rhythmic candidates must pass checks before a bout is confirmed, so the first increment is delayed and may add several steps together. Quality fields describe signal properties, not an accuracy percentage. The intended step definition is alternating forelimb footfalls; the mapping from collar cycles requires video validation. See [algorithm design](step-algorithm.md).
+Responses include `totalSteps`, `addedSteps`, `cadenceSpm`, `status`, `pendingCandidates`, `quality`, `reasons`, sampling offsets and source. The ICA detector selects every fifth sample from the 50 Hz device stream and uses the original 10 Hz acceleration thresholds. Quality fields describe signal properties, not an accuracy percentage. The intended step definition is alternating forelimb footfalls; the mapping from collar cycles requires video validation. See [algorithm design](step-algorithm.md).
 
 `GET /api/v1/steps` reads the current result; `/api/v1/dashboard` includes it as `stepCounter`. A device result takes priority over replay/simulation. The homepage shows `lifetimeSteps` across all saved device sessions and the latest batch increment when live; `/steps` displays explicitly labeled recording analyses. Existing `reset_steps` commands target the device counter. Reset cloud DSP by starting a new raw-data session; do not assume the command changes a cloud session automatically.
 
 ## Behavior timeline
 
-`POST /api/v1/inference` accepts optional `recorded_at`, an ISO-8601 timestamp with timezone marking the **end** of its 100-sample, 100 Hz window. The server stores `windowStartAt`, `windowEndAt` and `timingBasis`. With a timestamp the basis is `device_recorded`; without it the basis is `server_received`, explicitly not verified acquisition time. Synchronize the ESP32 clock before using wall-clock behavior logs.
+Device activity is saved once per accepted step batch. Owner replay can provide optional `recorded_at`, an ISO-8601 timestamp with timezone for the end of the window. See the [activity contract](model.md).
 
 The dashboard merges adjacent same-label, same-source, same-time-basis windows. Unknown gaps are excluded; overlapping/retried windows do not double their duration. Both start/end and observed duration are shown. The current log covers up to 500 recent inference windows (about 8 minutes 20 seconds at continuous 1 Hz), with per-source behavior totals. Older results without time windows do not create durations. This is a recent observation log, not continuous all-day tracking. The 50 Hz step counter and 100 Hz behavior model have separate input contracts; do not relabel 50 Hz samples to make a behavior window.
 

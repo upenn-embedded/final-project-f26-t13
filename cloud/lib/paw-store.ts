@@ -164,15 +164,15 @@ export async function exportTelemetry(): Promise<string> {
   return [header.join(","), ...rows].join("\r\n");
 }
 
-export async function getLatestInference(): Promise<Record<string, unknown> | null> {
-  const row = await database().prepare("SELECT id,created_at,source,body_json FROM paw_inference WHERE device_id=? ORDER BY CASE WHEN source='device' THEN 1 ELSE 0 END DESC,created_at DESC,rowid DESC LIMIT 1")
-    .bind(DEVICE_ID).first<{ id: string; created_at: string; source: string; body_json: string }>();
+export async function getLatestInference(modelId: string): Promise<Record<string, unknown> | null> {
+  const row = await database().prepare("SELECT id,created_at,source,body_json FROM paw_inference WHERE device_id=? AND json_extract(body_json,'$.modelId')=? ORDER BY CASE WHEN source='device' THEN 1 ELSE 0 END DESC,created_at DESC,rowid DESC LIMIT 1")
+    .bind(DEVICE_ID, modelId).first<{ id: string; created_at: string; source: string; body_json: string }>();
   return row ? { ...JSON.parse(row.body_json), id: row.id, created_at: row.created_at, source: row.source } : null;
 }
 
-export async function getInferenceHistory(): Promise<Record<string, unknown>[]> {
-  const rows = await database().prepare("SELECT id,created_at,source,body_json FROM paw_inference WHERE device_id=? ORDER BY created_at DESC,rowid DESC LIMIT 500")
-    .bind(DEVICE_ID).all<{ id: string; created_at: string; source: string; body_json: string }>();
+export async function getInferenceHistory(modelId: string): Promise<Record<string, unknown>[]> {
+  const rows = await database().prepare("SELECT id,created_at,source,body_json FROM paw_inference WHERE device_id=? AND json_extract(body_json,'$.modelId')=? ORDER BY created_at DESC,rowid DESC LIMIT 500")
+    .bind(DEVICE_ID, modelId).all<{ id: string; created_at: string; source: string; body_json: string }>();
   return rows.results.map((row) => ({ ...JSON.parse(row.body_json), id: row.id, created_at: row.created_at, source: row.source }));
 }
 

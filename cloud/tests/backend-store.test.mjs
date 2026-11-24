@@ -117,9 +117,11 @@ test("cloud settings and inference results persist with source separation", asyn
   const settings = await store.getSettings();
   await store.saveSettings({ ...settings, petName: "Test dog" });
   assert.equal((await store.getSettings()).petName, "Test dog");
-  await store.saveInference({ source: "device", label: "Walking" });
-  await store.saveInference({ source: "simulation", label: "Shaking" });
-  assert.equal((await store.getLatestInference()).label, "Walking");
+  await store.saveInference({ modelId: "paw-activity-1", source: "device", label: "Resting" });
+  await store.saveInference({ modelId: "paw-activity-1", source: "replay", label: "Active" });
+  await store.saveInference({ modelId: "dog-movement-cnn-lstm-v1", source: "device", label: "Drinking" });
+  assert.equal((await store.getLatestInference("paw-activity-1")).label, "Resting");
+  assert.deepEqual(new Set((await store.getInferenceHistory("paw-activity-1")).map(row => row.label)), new Set(["Resting", "Active"]));
   await store.acceptTelemetry(frame());
   const csv = await store.exportTelemetry();
   assert.ok(csv.includes("received_at"));
