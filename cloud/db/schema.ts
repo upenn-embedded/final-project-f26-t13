@@ -1,4 +1,5 @@
 import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
 
 export const telemetry = sqliteTable("paw_telemetry", {
   id: text("id").primaryKey(),
@@ -13,6 +14,9 @@ export const telemetry = sqliteTable("paw_telemetry", {
 }, (table) => [
   uniqueIndex("paw_record_identity").on(table.deviceId, table.bootId, table.seq),
   index("paw_received_index").on(table.deviceId, table.receivedAt),
+  index("paw_gps_boot_index").on(table.deviceId, table.bootId, table.source)
+    .where(sql`json_extract(${table.bodyJson},'$.sensors.gps.valid')=1`),
+  index("paw_gps_capture_index").on(table.deviceId, table.source, table.recordedAt, table.receivedAt, table.id),
 ]);
 
 export const boots = sqliteTable("paw_boots", {

@@ -106,7 +106,14 @@ export async function acceptTelemetry(incoming: Telemetry) {
     statements.push(db.prepare("UPDATE paw_commands SET status=?,acked_at=?,message=? WHERE id=? AND device_id=? AND status IN ('pending','expired')")
       .bind(ack.status, serverTime, ack.message ?? null, ack.id, DEVICE_ID));
   }
-  statements.push(db.prepare("DELETE FROM paw_telemetry WHERE id IN (SELECT id FROM paw_telemetry WHERE device_id=? ORDER BY received_at DESC LIMIT -1 OFFSET 10000)").bind(DEVICE_ID));
+  // A boot with a GPS fix is a saved recording. Keep its original payloads,
+  // including no-fix boundaries, indefinitely; ordinary telemetry still rolls.
+  // This also preserves retry/conflict identity without duplicating or rewriting data.
+  statements.push(db.prepare(`DELETE FROM paw_telemetry WHERE id IN (
+    SELECT t.id FROM paw_telemetry t WHERE t.device_id=? AND NOT EXISTS (
+      SELECT 1 FROM paw_telemetry g INDEXED BY paw_gps_boot_index WHERE g.device_id=t.device_id AND g.boot_id=t.boot_id
+        AND json_extract(g.body_json,'$.sensors.gps.valid')=1)
+    ORDER BY t.received_at DESC,t.id DESC LIMIT -1 OFFSET 10000)`).bind(DEVICE_ID));
   statements.push(db.prepare("DELETE FROM paw_alerts WHERE id IN (SELECT id FROM paw_alerts WHERE device_id=? ORDER BY created_at DESC LIMIT -1 OFFSET 1000)").bind(DEVICE_ID));
   statements.push(db.prepare("DELETE FROM paw_commands WHERE id IN (SELECT id FROM paw_commands WHERE device_id=? AND status!='pending' ORDER BY created_at DESC LIMIT -1 OFFSET 1000)").bind(DEVICE_ID));
   try { await db.batch(statements); }

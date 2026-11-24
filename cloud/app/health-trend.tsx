@@ -17,8 +17,8 @@ export default function HealthTrend({records}:{records:Record[]}) {
     let d="",previous:number|null=null;
     for(const row of rows){
       const value=kind==="heart"?(row.sensors.heart_rate.valid?row.sensors.heart_rate.bpm:null):(row.sensors.temperature.valid?row.sensors.temperature.celsius:null);
-      if(value===null){previous=null;continue;}
-      const join=previous!==null&&time(row)-previous<=10000;
+      if(value===null){if(kind!=="heart")previous=null;continue;}
+      const join=previous!==null&&(kind==="heart"||time(row)-previous<=10000);
       d+=`${join?"L":"M"}${x(row).toFixed(2)},${y(value,kind==="heart"?heartLo:tempLo,kind==="heart"?heartHi:tempHi).toFixed(2)} `;
       previous=time(row);
     }
@@ -33,10 +33,11 @@ export default function HealthTrend({records}:{records:Record[]}) {
         {[0,1,2,3].map(i=><line key={i} x1="0" x2="1000" y1={12+i*196/3} y2={12+i*196/3} stroke="#e9dfef" strokeDasharray="5 6" vectorEffect="non-scaling-stroke"/>)}
         <path d={path("heart")} fill="none" stroke="#c14b78" strokeWidth="2.5" vectorEffect="non-scaling-stroke"/>
         <path d={path("temperature")} fill="none" stroke="#65328a" strokeWidth="2.5" vectorEffect="non-scaling-stroke"/>
-        {rows.map(row=><g key={row.id}>{row.sensors.heart_rate.valid&&row.sensors.heart_rate.bpm!==null&&<circle cx={x(row)} cy={y(row.sensors.heart_rate.bpm,heartLo,heartHi)} r="3.5" fill="#c14b78"><title>{label(time(row))} · {row.sensors.heart_rate.bpm} BPM</title></circle>}{row.sensors.temperature.valid&&row.sensors.temperature.celsius!==null&&<circle cx={x(row)} cy={y(row.sensors.temperature.celsius,tempLo,tempHi)} r="3.5" fill="#65328a"><title>{label(time(row))} · {row.sensors.temperature.celsius.toFixed(2)} °C</title></circle>}</g>)}
+        {rows.map(row=><g key={row.id}>{row.sensors.heart_rate.valid&&row.sensors.heart_rate.bpm!==null&&<circle cx={x(row)} cy={y(row.sensors.heart_rate.bpm,heartLo,heartHi)} r="3.5" fill="#c14b78"><title>{`${label(time(row))} · ${row.sensors.heart_rate.bpm} BPM`}</title></circle>}{row.sensors.temperature.valid&&row.sensors.temperature.celsius!==null&&<circle cx={x(row)} cy={y(row.sensors.temperature.celsius,tempLo,tempHi)} r="3.5" fill="#65328a"><title>{`${label(time(row))} · ${row.sensors.temperature.celsius.toFixed(2)} °C`}</title></circle>}</g>)}
       </svg>{!hearts.length&&!temperatures.length&&<div className="health-chart-empty"><Heart size={25}/><span>Waiting for health readings</span></div>}</div>
       <div className="health-chart-scale temperature-scale">{[0,1,2,3].map(i=><span key={i}>{(tempHi-i*(tempHi-tempLo)/3).toFixed(1)}</span>)}</div>
     </div>
     <div className="health-chart-time"><span>{rows.length?label(start):"—"}</span><span>{rows.length?label(end):"—"}</span></div>
+    <p className="health-connection-note">Heart-rate lines connect available readings across gaps.</p>
   </div>;
 }

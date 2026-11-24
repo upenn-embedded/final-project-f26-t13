@@ -1,15 +1,18 @@
 #include "../zl_version/timebase.h"
 #include "collar_ui.h"
+#include "esp_link.h"
 
 #include <avr/io.h>
 #include <avr/pgmspace.h>
 #include <util/delay.h>
 #include "collar_font.h"
 
-/* ST7789 1.14-inch landscape. The 240 x 135 glass starts at (40, 52). */
+/* Adafruit 4311 uses the full ST7789 address space in landscape. */
 enum {
-    TFT_WIDTH = 240, TFT_HEIGHT = 135, TFT_X_OFFSET = 40, TFT_Y_OFFSET = 52,
-    ROWS = 6, COLUMNS = 19, CELL_WIDTH = 12, CELL_HEIGHT = 16
+    TFT_WIDTH = 320, TFT_HEIGHT = 240,
+    ROWS = 7, COLUMNS = 19, CELL_WIDTH = 12, CELL_HEIGHT = 16, ROW_PITCH = 21,
+    TEXT_LEFT = (TFT_WIDTH - COLUMNS * CELL_WIDTH) / 2,
+    TEXT_TOP = (TFT_HEIGHT - ((ROWS - 1) * ROW_PITCH + CELL_HEIGHT)) / 2
 };
 #define TFT_CS PB2
 #define TFT_DC PC2
@@ -45,14 +48,12 @@ static void tft_command(uint8_t command, const uint8_t *data, uint8_t size)
     PORTB |= _BV(TFT_CS);
 }
 
-static void tft_window(uint8_t x, uint8_t y, uint8_t width, uint8_t height)
+static void tft_window(uint16_t x, uint16_t y, uint16_t width, uint16_t height)
 {
-    uint16_t x0 = (uint16_t)x + TFT_X_OFFSET;
-    uint16_t x1 = x0 + width - 1U;
-    uint16_t y0 = (uint16_t)y + TFT_Y_OFFSET;
-    uint16_t y1 = y0 + height - 1U;
-    uint8_t columns[] = { x0 >> 8, x0, x1 >> 8, x1 };
-    uint8_t rows[] = { y0 >> 8, y0, y1 >> 8, y1 };
+    uint16_t x1 = x + width - 1U;
+    uint16_t y1 = y + height - 1U;
+    uint8_t columns[] = { x >> 8, x, x1 >> 8, x1 };
+    uint8_t rows[] = { y >> 8, y, y1 >> 8, y1 };
     tft_command(0x2a, columns, sizeof columns);
     tft_command(0x2b, rows, sizeof rows);
     PORTB &= (uint8_t)~_BV(TFT_CS);
@@ -99,7 +100,7 @@ void collar_ui_init(void)
     tft_command(0x21, 0, 0); /* Panel requires inversion. */
     tft_command(0x13, 0, 0);
     tft_window(0, 0, TFT_WIDTH, TFT_HEIGHT);
-    for (uint16_t pixels = (uint16_t)TFT_WIDTH * TFT_HEIGHT; pixels; --pixels) {
+    for (uint32_t pixels = (uint32_t)TFT_WIDTH * TFT_HEIGHT; pixels; --pixels) {
         tft_pixel(0);
     }
     PORTB |= _BV(TFT_CS);
@@ -172,7 +173,7 @@ static void finish_row(char *start, char *end)
     memset(end, ' ', COLUMNS - (end - start));
 }
 
-void collar_ui_update(const paw_status *sensors, const paw_steps *steps, bool steps_fresh)
+void collar_ui_update(const paw_status *sensors, const paw_steps *steps, bool steps_fresh, bool have_steps)
 {
     finish_row(desired[0], append_text(desired[0], PSTR("PAW PULSE")));
     char *end = append_text(desired[1], PSTR("TODAY "));
@@ -210,6 +211,17 @@ void collar_ui_update(const paw_status *sensors, const paw_steps *steps, bool st
     else if (sensors->valid & PAW_HIGH_BPM_ALARM) state = PSTR("ALARM BPM HIGH");
     if (test_active) state = PSTR("BUZZER TEST");
     finish_row(desired[5], append_text(desired[5], state));
+
+    if (steps_fresh) state = PSTR("RX STEPS OK");
+    else if (have_steps) state = PSTR("RX STEPS STALE");
+    else {
+        switch (esp_link_rx_progress()) {
+        case ESP_RX_FRAME: state = PSTR("RX NO STEPS"); break;
+        case ESP_RX_BYTES: state = PSTR("RX NO FRAME"); break;
+        default: state = PSTR("RX NO BYTES"); break;
+        }
+    }
+    finish_row(desired[6], append_text(desired[6], state));
 }
 
 static void draw_character(uint8_t row, uint8_t column, char letter)
@@ -219,7 +231,7 @@ static void draw_character(uint8_t row, uint8_t column, char letter)
     if (index >= 96) index = 0;
     for (uint8_t i = 0; i < 5; ++i) bits[i] = pgm_read_byte(&ASCII[index][i]);
     uint16_t color = row == 0 ? 0x5e7f : 0xffff;
-    tft_window(6U + column * CELL_WIDTH, 6U + row * 21U, CELL_WIDTH, CELL_HEIGHT);
+    tft_window(TEXT_LEFT + column * CELL_WIDTH, TEXT_TOP + row * ROW_PITCH, CELL_WIDTH, CELL_HEIGHT);
     for (uint8_t y = 0; y < CELL_HEIGHT; ++y) {
         for (uint8_t x = 0; x < CELL_WIDTH; ++x) {
             uint8_t glyph_column = x / 2;

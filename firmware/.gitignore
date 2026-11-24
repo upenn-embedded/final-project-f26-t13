@@ -1,3 +1,4 @@
 esp32/paw_bridge/config.h
+esp32/gps_only/config.h
 build/
 __pycache__/

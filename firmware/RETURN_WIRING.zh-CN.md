@@ -12,19 +12,19 @@ IMU、TMP117 和 SEN0344 继续共用现有 I²C。ATmega328PB 与 Feather ESP32
 
 ATmega 板载 mEDBG 的 USB 串口也能驱动 PD0。启用回传线前，关掉 ATmega 的 CoolTerm、串口录制器等程序，让 mEDBG DTR 释放。ATmega 的 USB 仍可用于烧录和供电，ESP 的 USB 串口仍可用。再次使用 ATmega mEDBG 串口录制时，先拔掉 ESP 回传到 PD0 的线，以免两个 TX 同时驱动。[Microchip mEDBG 接线](https://onlinedocs.microchip.com/oxy/GUID-FC2A0384-AC9D-45B4-951E-5C0DEFE8B2E9-en-US-5/GUID-B1413EC6-A511-412A-88EF-934D43813A56.html) · [DTR 说明](https://onlinedocs.microchip.com/oxy/GUID-FC2A0384-AC9D-45B4-951E-5C0DEFE8B2E9-en-US-5/GUID-4063E88C-69CE-4393-ABBF-46E406D92BD3.html)
 
-## Adafruit ST7789 1.14 英寸屏
+## Adafruit 4311 ST7789 2.0 英寸屏（320×240）
 
 | 屏幕丝印 | ATmega328PB Xplained Mini |
 | --- | --- |
-| `Vin` / `3–5V` | `J202-5`，5 V |
+| `VIN` | `J202-5`，5 V |
 | `GND` | `J202-6` 或 `J202-7` |
 | `SCK` | `J200-6 / PB5 / SCK0` |
 | `MOSI` | `J200-4 / PB3 / MOSI0` |
-| `TFTCS` | `J200-3 / PB2` |
-| `DC` | `J203-3 / PC2` |
-| `RST` | `J203-4 / PC3` |
+| `LCD CS` | `J200-3 / PB2` |
+| `D/C` | `J203-3 / PC2` |
+| `RESET` | `J203-4 / PC3` |
 
-`MISO`、`SDCS` 和 `LIT` 悬空，SD 卡槽空着。背光默认开启。GPS 的 TX 仍接 `J200-5 / PB4 / RXD1`。原来可选的 `PB3` GPS 文本调试线改给屏幕 MOSI，接屏前先拔掉该调试线。烧录 ATmega 时，GPS TX 按原流程临时从 PB4 拔开，烧录后接回。[ST7789 引脚](https://learn.adafruit.com/adafruit-1-14-240x135-color-tft-breakout/pinouts) · [Xplained Mini 手册](https://ww1.microchip.com/downloads/en/devicedoc/50002660a.pdf)
+`MISO`、`SD CS` 和 `BACKLIGHT` 悬空，SD 卡槽空着。背光默认开启。屏幕的 `3.3V` 是板载稳压输出，留空。GPS 的 TX 仍接 `J200-5 / PB4 / RXD1`。原来可选的 `PB3` GPS 文本调试线改给屏幕 MOSI，接屏前先拔掉该调试线。烧录 ATmega 时，GPS TX 按原流程临时从 PB4 拔开，烧录后接回。[ST7789 引脚](https://learn.adafruit.com/2-0-inch-320-x-240-color-ips-tft-display/pinouts) · [Xplained Mini 手册](https://ww1.microchip.com/downloads/en/devicedoc/50002660a.pdf)
 
 ## 两脚无源蜂鸣器
 

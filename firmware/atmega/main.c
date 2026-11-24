@@ -146,7 +146,7 @@ int main(void)
         } else if (now - slot_started <= 14UL) {
             if (now - last_display >= 250UL) {
                 last_display = now;
-                collar_ui_update(&status, &steps, have_steps && now - steps_ms <= 15000UL);
+                collar_ui_update(&status, &steps, have_steps && now - steps_ms <= 15000UL, have_steps);
             }
             collar_ui_draw_next();
         }

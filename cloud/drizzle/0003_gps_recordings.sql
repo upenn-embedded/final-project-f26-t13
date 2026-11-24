@@ -1,0 +1,2 @@
+CREATE INDEX `paw_gps_boot_index` ON `paw_telemetry` (`device_id`,`boot_id`,`source`) WHERE json_extract("paw_telemetry"."body_json",'$.sensors.gps.valid')=1;--> statement-breakpoint
+CREATE INDEX `paw_gps_capture_index` ON `paw_telemetry` (`device_id`,`source`,`recorded_at`,`received_at`,`id`);

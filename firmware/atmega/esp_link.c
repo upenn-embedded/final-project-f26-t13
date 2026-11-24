@@ -10,6 +10,8 @@
 static volatile uint8_t tx[128];
 static volatile uint8_t head, tail;
 static volatile uint8_t rx[128], rx_head, rx_tail, rx_fault;
+static volatile uint8_t rx_bytes_seen;
+static bool rx_frame_seen;
 static paw_parser rx_parser;
 volatile uint16_t esp_link_dropped;
 
@@ -23,6 +25,7 @@ void esp_link_init(void) {
     UCSR0C = _BV(UCSZ01) | _BV(UCSZ00); /* 8N1: USBS0 stays zero */
     head = tail = 0; esp_link_dropped = 0;
     rx_head = rx_tail = rx_fault = rx_parser.used = 0;
+    rx_bytes_seen = 0; rx_frame_seen = false;
     UCSR0B = _BV(TXEN0) | _BV(RXEN0) | _BV(RXCIE0);
 }
 
@@ -66,6 +69,7 @@ bool esp_link_try_ack(const paw_ack *ack) {
 ISR(USART0_RX_vect) {
     uint8_t status = UCSR0A;
     uint8_t byte = UDR0;
+    rx_bytes_seen = 1;
     uint8_t next = (rx_head + 1U) & 127U;
     if ((status & (_BV(FE0) | _BV(DOR0) | _BV(UPE0))) || next == rx_tail) {
         rx_fault = 1;
@@ -88,9 +92,15 @@ int esp_link_poll(uint8_t *frame) {
         rx_tail = (rx_tail + 1U) & 127U;
         int type = paw_feed_frame(&rx_parser, byte);
         if (type == PAW_STEPS_FRAME || type == PAW_COMMAND_FRAME) {
+            rx_frame_seen = true;
             memcpy(frame, rx_parser.bytes, PAW_FRAME_SIZE);
             return type;
         }
     }
     return 0;
+}
+
+esp_rx_progress esp_link_rx_progress(void) {
+    if (rx_frame_seen) return ESP_RX_FRAME;
+    return rx_bytes_seen ? ESP_RX_BYTES : ESP_RX_IDLE;
 }

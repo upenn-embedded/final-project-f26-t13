@@ -1,10 +1,8 @@
 # Paw Pulse Cloud
 
-Source snapshot: see [SNAPSHOT.md](SNAPSHOT.md). Device communication firmware is in [../firmware](../firmware).
-
 ESE5190 Fall 2026 Team 13 smart dog collar dashboard, streaming IMU step counter, behavior timeline and device HTTP contract.
 
-Site: [Paw Pulse](https://pawpulse.brynniiee102.com)
+Site: https://paw-pulse-t13.appreciativecalf8.chatgpt.site
 
 The dashboard is publicly readable. Only the owner may edit/publish the Site or use browser controls. Owner controls require ChatGPT sign-in. ESP32 uploads require `Authorization: Bearer <PAW_DEVICE_API_KEY>` with a separately provisioned runtime secret. Never commit this credential. Device id: `paw-collar-01`.
 
@@ -30,13 +28,13 @@ Sensors -> ATmega328PB -> UART -> ESP32 -> HTTPS -> Sites API + D1
                                   ^                  |
                                   |--- commands -----|
                                                      -> Dashboard
-                                                     -> Activity classifier
-                                                     -> ICA step counter
+                                                     -> Behavior model
+                                                     -> Streaming step DSP
 ```
 
-ATmega owns sensor timing, local application logic and alarms; a local counter can independently supply its display. ESP32 handles network transport. The cloud receives full raw batches for an independent count. The 100 ms buzzer deadline must not depend on cloud latency. Firmware is the student team's responsibility; none is generated here.
+ATmega owns sensor timing, local application logic and alarms; a local counter can independently supply its display. ESP32 handles network transport. Cloud DSP receives full raw batches for an independent count. The 100 ms buzzer deadline must not depend on cloud latency. Firmware is the student team's responsibility; none is generated here.
 
-The step counter and activity classifier both use the 50 Hz six-axis stream.
+The proposal specifies 50 Hz acceleration. The released classifier requires 100 Hz six-axis input. Coordinate sampling or explicitly validate resampling; the API rejects a falsely relabeled 50 Hz window.
 
 ## Interfaces
 
@@ -75,3 +73,23 @@ The optional host integration tool is `node scripts/simulate-device.mjs`. Config
 Cloud tests do not establish sensor accuracy, dog step accuracy, battery life or the local alarm deadline. Created-to-display latency requires a synchronized device timestamp or measured clock offset; server receipt time alone is insufficient.
 
 Contact skin temperature is not core temperature; no medical diagnosis is provided.
+
+
+## Complete saved GPS recordings
+
+`/gps` loads the full selected ESP32 boot independently of the 120-record live dashboard window. It includes the full capture-time trajectory, start/end and capture-span summary, point inspection/playback, searchable paginated log and complete CSV/JSON downloads. The overview GPS card also reads the complete latest saved recording through the GPS API.
+
+- `GET /api/v1/gps?boot=<boot_id>&source=device&limit=500` returns GPS-boot records and recording summaries. `source=all` explicitly includes replay/simulation. `cursor` paginates in normalized capture-time order (receipt fallback), using a fixed receipt-time snapshot and a stable ID tie-breaker. Maximum page size is 1,000; the client follows every page.
+- `GET /api/v1/gps/export?boot=<boot_id>&source=device` streams the complete selected recording as CSV, with no 10,000-record cap.
+- A boot which has reported a valid GPS fix is retained in `paw_telemetry`, including its original payloads and no-fix boundaries. Such recordings are excluded from ordinary rolling telemetry pruning; the 10,000-row retry window applies to non-GPS boots. Existing unique record identity and retry-conflict checks remain unchanged.
+- Migration `0003_gps_recordings.sql` only adds indexes; it does not rewrite or delete existing data. No previously pruned data is reconstructed. GPS solid traces split at no-fix records, boot/source changes or capture gaps over 30 seconds. Dashed connectors bridge time/no-fix gaps within the same boot and source, without inventing samples or adding unobserved distance. Both overview and full GPS log render these connectors.
+- Coordinates and original UTC timestamps remain unchanged. The GPS log displays New York time explicitly. Visual playback does not submit new telemetry or change a record's `source`.
+
+Validation: `node --test tests/gps-history.test.mjs tests/backend-store.test.mjs` includes full pagination, timezone offsets, snapshot isolation, retention after ordinary pruning, preserved retry identity and CSV export above 10,000 records.
+
+
+### Health line continuity and GPS display denoising
+
+The combined health chart and Heart rate tab connect successive available BPM readings even when intervening telemetry has unavailable BPM or a long time gap. No missing BPM values are written or synthesized.
+
+GPS display jitter reduction uses a centered three-point median independently within each continuous segment. Endpoints, no-fix boundaries, boot/source changes and long gaps are preserved. The full GPS page has a **Reduce GPS jitter** toggle (on by default); the overview also uses the denoised display. The point inspector, log table, saved payloads and CSV/JSON exports retain original coordinates. Gap connectors still link the displayed segment endpoints.

@@ -94,7 +94,7 @@ Accuracy targets apply to controlled reference tests; on-animal accuracy remains
 | Temperature Sensor | Contact temperature sensor                                     | TI TMP117 — Adafruit 4821                              | Measures local skin-surface temperature through a controlled thermal contact. Communicates with the MCU through I²C.                                                               |
 | PPG                | Photoplethysmography                                           | Analog Devices/Maxim MAX30101EFD+ — SparkFun SEN-16474 | Provides raw red, infrared, and green optical measurements through I²C for experimental heart-rate estimation. Requires stable skin contact and signal-quality validation on pets. |
 | GNSS / GPS         | Global Navigation Satellite System / Global Positioning System | PA1010D Mini GPS — Adafruit 4415                       | Provides outdoor latitude, longitude, time, and positioning status. Uses an integrated antenna and connects to the MCU through I²C.                                                |
-| LCD                | Liquid Crystal Display                                         | ST7789 1.14-inch SPI TFT LCD — Adafruit 4383           | Displays session step count, local skin temperature, heart-rate validity/readings, GNSS fix status, and network status. Controlled directly by the MCU through SPI.                 |
+| LCD                | Liquid Crystal Display                                         | ST7789 2.0-inch 320×240 SPI TFT LCD — Adafruit 4311           | Displays session step count, local skin temperature, heart-rate validity/readings, GNSS fix status, and network status. Controlled directly by the MCU through SPI.                 |
 | Wi-Fi Module       | Wireless network communication module                          | Adafruit Feather ESP32 V2 — Adafruit 5400              | Receives MCU-generated data through UART and forwards it to the cloud over Wi-Fi. Used only for network communication.                                                              |
 | Boost Converter    | DC–DC step-up voltage regulator                               | TI TPS61023 MiniBoost — Adafruit 4654                  | Converts the battery-pack voltage to approximately 5.2 V for the Feather's USB power input.                                                                                         |
 | Voltage Regulator  | Regulated logic power supply                                   | Onboard 3.3 V regulator on Feather ESP32 V2             | Supplies the MCU and peripheral modules. The total load, including the ESP32, must remain within the regulator's electrical and thermal limits.                                     |
@@ -121,13 +121,13 @@ Accuracy targets apply to controlled reference tests; on-animal accuracy remains
 | IMU                            | Adafruit LSM6DS3TR-C                    | I²C       |          $9.95 |
 | Temperature sensor             | Adafruit TMP117                         | I²C       |         $11.50 |
 | GPS receiver                   | Adafruit PA1010D                        | I²C       |         $29.95 |
-| LCD                            | Adafruit 1.14″ ST7789 TFT              | SPI + GPIO |          $9.95 |
+| LCD                            | [Adafruit 4311 2.0″ ST7789 TFT](https://www.adafruit.com/product/4311) | SPI + GPIO |         $19.95 |
 | Wireless module                | Adafruit Feather ESP32 V2               | UART       |         $19.95 |
 | Rechargeable batteries         | Panasonic AAA NiMH, 1.2 V, 750 mAh × 3 | Power      |         $11.67 |
 | Battery holder                 | Adafruit three-AAA holder               | Power      |          $1.95 |
 | Boost converter                | Adafruit TPS61023 MiniBoost             | Power      |          $3.95 |
 | Optional PPG board             | SparkFun SEN-16474, MAX30101            | I²C       |      ≈ $34.39 |
-| **Listed components subtotal** |                                         |            |     **$98.87** |
+| **Listed components subtotal** |                                         |            |     **$108.87** |
 
 The major hardware components of our smart pet collar include an ATmega328PB microcontroller, a heart rate sensor, a temperature sensor, a GPS module, an ESP32 wireless communication module, an IMU, an LCD display, and a rechargeable battery with power management circuitry.
 
