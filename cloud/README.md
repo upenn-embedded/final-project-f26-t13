@@ -58,6 +58,8 @@ For replay, send `source:"replay"`, `sampleRateHz:50` and 200 chronological rows
 
 Requires Node 22.13+ and pnpm 11.25.0. Vinext's `sites()` build integration is preserved. D1 binding is `DB`; versioned migrations are in `drizzle/`.
 
+Hosting configuration is tracked in `.hosting/hosting.json`. Both Vite and the Sites build plugin read this source path. Running `pnpm build` copies it to `dist/.openai/hosting.json` for deployment; the generated `dist/` directory stays ignored by Git. After pulling on another computer, run the commands below from this `cloud/` directory.
+
 ```text
 pnpm install
 pnpm dev
