@@ -31,7 +31,7 @@ Our project combines activity tracking, heart rate, body temperature, and GPS lo
 
 ### 3. System Block Diagram
 
-![System Block Diagram](images/system-block-diagram.png)
+<p align="center"><img src="images/system-block-diagram.png" alt="System Block Diagram"></p>
 
 System overview showing the sensors, microcontroller, user interface, wireless communication, cloud server, and power supply.
 
@@ -45,11 +45,11 @@ The system is controlled by an ATmega328PB microcontroller and incorporates temp
 
 For manufacturing, we plan to use **3D printing** to create a customized enclosure and sensor mount, along with **laser cutting** for mounting components if necessary. The electronic components will be assembled using a PCB or prototyping board. A layered assembly design will help reduce the device's size while allowing convenient testing, maintenance, and future modifications.
 
-![Conceptual Design](image/README/1792961324130.png)
+<p align="center"><img src="image/README/1792961324130.png" alt="Conceptual Design"></p>
 
 #### Exploded Structure And Inter-Layer Connections
 
-![Exploded View](images/exploded-view.png)
+<p align="center"><img src="images/exploded-view.png" alt="Exploded View"></p>
 
 ### 5. Software Requirements Specification (SRS)
 
@@ -189,7 +189,7 @@ Estimates are rough planning figures. Actual task times were not recorded.
 
 **Connection and API path.** The IMU connects to the ATmega328PB over I²C. The ATmega forwards six-axis readings over UART through a voltage-level shifter to the Feather ESP32-S3. The ESP32 joins Wi-Fi, converts readings to g and degrees/second, and sends JSON to the website over authenticated HTTPS.
 
-![System Block Diagram](images/system-block-diagram.png)
+<p align="center"><img src="images/system-block-diagram.png" alt="System Block Diagram"></p>
 
 The backend uses TypeScript API routes to validate the device key and payload, process the data, and store records/results in Cloudflare D1. The website polls `/api/v1/dashboard` to display the latest readings, step result, and behavior history.
 
@@ -216,15 +216,15 @@ The website saves one activity observation per accepted IMU batch. The Sprint 1 
 
 ESP32 reception and accepted requests to all three upload APIs:
 
-![ESP32 serial monitor showing accepted telemetry, steps and simulation inference requests](validation/sprint-1/esp32-https-behavior.png)
+<p align="center"><img src="validation/sprint-1/esp32-https-behavior.png" alt="ESP32 serial monitor showing accepted telemetry, steps and simulation inference requests"></p>
 
 Live dashboard showing connected status, 50 Hz input, and 68 estimated session steps:
 
-![Purple-theme version of the Sprint 1 dashboard capture showing 68 estimated session steps](validation/sprint-1/dashboard-purple.png)
+<p align="center"><img src="validation/sprint-1/dashboard-purple.png" alt="Purple-theme version of the Sprint 1 dashboard capture showing 68 estimated session steps"></p>
 
 Cloud behavior results displayed with simulation labels:
 
-![Purple-theme version of the Sprint 1 behavior timeline with simulation labels](validation/sprint-1/behavior-timeline-simulation-purple.png)
+<p align="center"><img src="validation/sprint-1/behavior-timeline-simulation-purple.png" alt="Purple-theme version of the Sprint 1 behavior timeline with simulation labels"></p>
 
 **Code and evidence**
 
@@ -240,7 +240,7 @@ Cloud behavior results displayed with simulation labels:
 
   The ATmega328PB reads six-axis motion from the LSM6DSO and the latest BPM from the SEN0344 over I²C. It sends a timestamped, nine-column CSV row over UART at 38,400 baud (8N1) about every 200 ms, and ESP32 receive the data and send to cloud for further processing.
 
-  ![CoolTerm capture showing six-axis motion, BPM, and an empty temperature column](validation/sprint-1/other-sensor-coolterm.png)
+  <p align="center"><img src="validation/sprint-1/other-sensor-coolterm.png" alt="CoolTerm capture showing six-axis motion, BPM, and an empty temperature column"></p>
 - **Other sensor evidence codes**
 
 
@@ -265,16 +265,16 @@ Sprint 1 focused on getting that motion path through to the dashboard. The 60-se
 - **Step counting and activity.** The cloud counts steps with our ICA step detector (`paw-ica-1`), applied to the 50 Hz stream decimated to 10 Hz. A rule-based classifier (`paw-activity-1`) labels each 4-second batch from orientation-independent features: dynamic acceleration, gyroscope RMS, and step cadence. The dashboard displays the cloud-stored cumulative step total across device sessions. [Step storage commit](https://github.com/upenn-embedded/final-project-f26-t13/commit/0f33c15)
 - **Prototype assembly.** The team soldered modules for the prototype. Zheng Li designed a three-layer enclosure in FreeCAD with overall dimensions of **6 × 8 × 4 cm**, sized to accommodate the breadboard, battery pack, and ATmega328PB development board. He also revised the heart-rate acquisition code and achieved stable BPM uploads through the ESP32 to the cloud.
 
-  <img src="validation/sprint-2/enclosure-assembled-cad.png" alt="FreeCAD assembled view of the three-layer 6 by 8 by 4 cm prototype enclosure" width="640">
+  <p align="center"><img src="validation/sprint-2/enclosure-assembled-cad.png" alt="FreeCAD assembled view of the three-layer 6 by 8 by 4 cm prototype enclosure" width="640"></p>
 
-  <img src="validation/sprint-2/enclosure-exploded-cad.png" alt="FreeCAD exploded view showing the three enclosure layers and internal component layout" width="640">
+  <p align="center"><img src="validation/sprint-2/enclosure-exploded-cad.png" alt="FreeCAD exploded view showing the three enclosure layers and internal component layout" width="640"></p>
 
 | Requirement checked | Bench result | Remaining verification |
 | --- | --- | --- |
 | HRS-01 · ATmega328PB peripheral interfaces | I²C sensor acquisition and the UART link to the Feather operated in the bench setup. | Capture bus traces and verify LCD operation over SPI. |
 | SRS-05 · Dashboard telemetry | The ESP32 serial monitor reported HTTP 200 for telemetry, and the dashboard displayed heart rate and contact temperature. | Measure the one-second upload interval and three-second creation-to-display target. Bench uploads used four-second batches. |
 
-![Paw Pulse dashboard with 302 estimated steps, 101 BPM, and 21.6 °C contact temperature](validation/sprint-2/dashboard.png)
+<p align="center"><img src="validation/sprint-2/dashboard.png" alt="Paw Pulse dashboard with 302 estimated steps, 101 BPM, and 21.6 °C contact temperature"></p>
 
 #### Overall status of the project
 
@@ -282,7 +282,7 @@ The USB-powered bench prototype sends motion, heart rate, and contact temperatur
 
 We prioritized sensor-to-dashboard integration and the step total following the bench tests. GPS coordinates on the dashboard, BPM accuracy against a reference, and step-count accuracy still need verification. LCD, buttons, and buzzer integration moved to the next sprint.
 
-<img src="validation/sprint-2/bench-prototype.jpg" alt="Sprint 2 bench prototype with the ATmega328PB, ESP32-S3, breadboard and sensor breakouts" width="440">
+<p align="center"><img src="validation/sprint-2/bench-prototype.jpg" alt="Sprint 2 bench prototype with the ATmega328PB, ESP32-S3, breadboard and sensor breakouts" width="440"></p>
 
 #### Plans for next week
 
@@ -299,7 +299,7 @@ Owners and effort below are proposed estimates for the sprint review.
 
 ### 1. Current Implementation
 
-<img src="images/system-block-diagram-mvp.png" alt="Current system block diagram: sensors to the ATmega328PB, LCD and buzzer, GPS receiver and ATmega linked to the ESP32-S3 over UART, cloud server, phone, and power chain" width="800">
+<p align="center"><img src="images/system-block-diagram-mvp.png" alt="Current system block diagram: sensors to the ATmega328PB, LCD and buzzer, GPS receiver and ATmega linked to the ESP32-S3 over UART, cloud server, phone, and power chain" width="800"></p>
 
 The ATmega328PB samples the LSM6DSO IMU at 50 Hz from a Timer1 interrupt, reads the TMP117 once per second, and reads the heart-rate module over I²C. It drives the LCD over SPI and the buzzer from Timer2, and sends each reading over UART to the Feather ESP32-S3. The ESP32 uploads the data to Paw Pulse over HTTPS. It also sends the cloud step totals and dashboard commands back to the ATmega over the same UART link.
 
@@ -313,7 +313,7 @@ Current hardware and firmware:
 - **GPS:** PA1010D connected over UART to the Feather ESP32-S3, which uploads each fix to the dashboard's GPS page.
 - **Power:** 4.5 V battery pack, boosted to 5 V; the ATmega328PB's on-board regulator supplies 3.3 V.
 
-<img src="docs/photos/prototype-bench.jpg" alt="Bench prototype with the LCD showing today and week step totals, contact temperature, and RX STEPS OK" width="440">
+<p align="center"><img src="docs/photos/prototype-heart-rate.jpg" alt="Finger on the heart-rate sensor with the LCD showing 130 BPM and 20.83 °C" width="440"></p>
 
 ### 2. Software Results
 
@@ -325,20 +325,18 @@ Working features:
 - **Cloud algorithms:** the ICA step detector (`paw-ica-1`) and the rule-based activity classifier (`paw-activity-1`), described in Sprint 2.
 - **Key drivers:** [I²C](firmware/zl_version/i2c.c), [TMP117](firmware/atmega/tmp117.c), [heart rate](firmware/atmega/heart_monitor.c), [LCD and buzzer](firmware/atmega/collar_ui.c), and the [ESP32 link](firmware/atmega/esp_link.c).
 
-<img src="validation/mvp/website-dashboard.webp" alt="Paw Pulse dashboard with weekly steps, heart rate, skin temperature, and step totals" width="640">
+<p align="center"><img src="validation/mvp/website-dashboard.webp" alt="Paw Pulse dashboard with weekly steps, heart rate, skin temperature, and step totals" width="640"></p>
 
-<img src="validation/mvp/website-activity-health-gps.webp" alt="Activity timeline, health log of heart rate and skin temperature, and saved GPS track with 258 fixes" width="640">
+<p align="center"><img src="validation/mvp/website-activity-health-gps.webp" alt="Activity timeline, health log of heart rate and skin temperature, and saved GPS track with 258 fixes" width="640"></p>
 
 | Requirement | Method | Result | Status |
 | --- | --- | --- | --- |
-| SRS-01 · 20 ms sampling, step updates | Timer1 sets a 20 ms sample slot; step totals checked on the LCD and dashboard. | The cloud receives a 50 Hz stream, and the step totals update with each 4-second upload (63 → 78 today in the photos). | Met |
+| SRS-01 · 20 ms sampling, step updates | Timer1 sets a 20 ms sample slot; step totals checked on the LCD and dashboard. | The cloud receives a 50 Hz stream, and the step totals update with each 4-second upload (78 today in the photo). | Met |
 | SRS-02 · Heart rate and temperature | Finger contact tests and the website telemetry log; firmware schedule review. | The SEN0344 samples the PPG on the module, and the ATmega reads its heart rate every 1 s. In the log, 147 of 234 intervals between valid readings (63%) were exactly 4 s, one per upload; the longer intervals were times the sensor was off the hand. During continuous contact (runs up to 29 s), every upload carried a new heart rate, and 291 valid readings ranged from 62 to 166 BPM. The TMP117 is read every 1.00–1.02 s, and every upload in the log (4,862 records) carried a temperature. The LCD showed 130 BPM and 20.83 °C. | Met |
 | SRS-03 · GPS position | Outdoor walk with the GPS receiver. | Track and latest position appeared on the dashboard's GPS page. | Met |
 | SRS-04 · Display refresh | Firmware schedule review and LCD observation. | The ATmega builds a new status every 1 s and updates the LCD every 250 ms, so readings refresh within 1 s. | Met |
 | SRS-05 · Dashboard upload | ESP32 serial log, website telemetry log and dashboard. | Uploads return HTTP 200. The log has one record every 4 s (4,572 of 4,862 intervals), and the dashboard polls every second, so each record appears within 3 s of upload. | Met |
 | SRS-06 · Buzzer within 100 ms | Dashboard buzzer test and alarm limits. | Buzzer test and alarm beeps work. The ATmega checks the alarm limits on every main-loop pass and turns on the 2.5 kHz PWM output directly, well within 100 ms. | Met |
-
-<img src="docs/photos/prototype-heart-rate.jpg" alt="Finger on the heart-rate sensor with the LCD showing 130 BPM and 20.83 °C" width="440">
 
 ### 3. Hardware Results
 
@@ -352,9 +350,9 @@ All sensor boards, the LCD, the buzzer and the ESP32 work together on the breadb
 | HRS-04 · Battery runtime and 5 V rail | Battery discharge test; oscilloscope on the 5 V boost output while the system was running. | The system ran on battery for over 2 hours without resets. The 5 V rail stayed between 4.78 and 4.90 V (100 mV peak-to-peak), within ±5%. | Met |
 | HRS-05 · 50 Hz accelerometer, step error ≤ 15% | Timer1 sampling at 50 Hz; one-minute walk with steps counted by hand. | The cloud receives a 50 Hz stream. The walk had 44 steps and the algorithm counted 48, an error of 9.1%. | Met |
 
-<img src="validation/mvp/supply-rail-scope.jpg" alt="Oscilloscope on the 5 V rail: minimum 4.78 V, maximum 4.90 V, 100 mV peak-to-peak" width="440">
+<p align="center"><img src="validation/mvp/supply-rail-scope.jpg" alt="Oscilloscope on the 5 V rail: minimum 4.78 V, maximum 4.90 V, 100 mV peak-to-peak" width="440"></p>
 
-<img src="docs/photos/outdoor-gps-demo.jpg" alt="Outdoor GPS test with the dashboard GPS log showing the recent track" width="440">
+<p align="center"><img src="docs/photos/outdoor-gps-demo.jpg" alt="Outdoor GPS test with the dashboard GPS log showing the recent track" width="440"></p>
 
 ### 4. Remaining Work and Questions
 
@@ -365,54 +363,17 @@ All sensor boards, the LCD, the buzzer and the ESP32 work together on the breadb
 
 ## Final Report
 
-The tables below track the requirements defined in the proposal. Validation outcomes and evidence are left for the final measurements. The live application is linked above; the GitHub Pages submission URL is recorded separately when available.
-
 ### 1. Video
 
-**Final demonstration video:**
-
 ### 2. Images
-
-**Completed device and enclosure:**
-
-**Circuit and wiring:**
-
-**Local display and dashboard:**
 
 ### 3. Results
 
 #### 3.1 Software Requirements Specification (SRS) Results
 
-
-| ID     | Requirement                                                                                                                                                    | Validation Outcome                                                                                                                                                                                    | Evidence                                                                                               |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| SRS-01 | Sample acceleration every 20 +/- 2 ms and update the step count every 4 seconds.                                                                               | Partial: 50 Hz input and a nonzero cloud count are displayed.                              | ![Serial](validation/sprint-1/esp32-https-behavior.png), ![dashboard](validation/sprint-1/dashboard.png) |
-| SRS-02 | Acquire digital PPG at nominal 50 Hz, update heart rate at least every 4 seconds during continuous valid contact, and measure contact temperature every 1.0 +/- 0.1 seconds. |                                                                                                                                                                                                       |                                                                                                        |
-| SRS-03 | Update position and fix status within 1 second of a complete GPS report.                                                                                       |                                                                                                                                                                                                       |                                                                                                        |
-| SRS-04 | Refresh displayed readings within 1 second.                                                                |                                                                                                                                                                                                       |                                                                                                        |
-| SRS-05 | Upload readings and alarm status every 4 seconds and display each record within 3 seconds of upload.                                                         | Partial: accepted HTTPS uploads and dashboard display demonstrated. | ![Serial](validation/sprint-1/esp32-https-behavior.png), ![dashboard](validation/sprint-1/dashboard.png) |
-| SRS-06 | Start the buzzer within 100 ms of confirming a temperature or heart-rate alarm.                                                                                |                                                                                                                                                                                                       |                                                                                                        |
-
 #### 3.2 Hardware Requirements Specification (HRS) Results
 
-
-| ID     | Requirement                                                                                                                                                                | Validation Outcome                                                                                                                                            | Evidence                                                                                               |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| HRS-01 | Use the ATmega328PB as the main controller and interface with sensors, LCD, and ESP32 through I²C, SPI, and UART.                                                         | Partial: IMU-to-MCU-to-ESP-to-cloud motion path demonstrated. This evidence does not validate LCD SPI or the remaining peripherals.                           | ![Serial](validation/sprint-1/esp32-https-behavior.png), ![dashboard](validation/sprint-1/dashboard.png) |
-| HRS-02 | Measure a controlled contact surface from 20°C to 45°C at least once per second, with calibrated error no greater than +/-0.5°C.                                        |                                                                                                                                                               |                                                                                                        |
-| HRS-03 | Provide GNSS coordinates/fix status at least once per second after fix; at least 90% of 60 stationary valid readings are within 10 m of the reference location.            |                                                                                                                                                               |                                                                                                        |
-| HRS-04 | Operate for at least 60 minutes with GNSS, periodic Wi-Fi uploads, and LCD active; keep the 5 V rail within +/-5% without unintended resets.                             |                                                                                                                                                               |                                                                                                        |
-| HRS-05 | Provide 16-bit acceleration at at least 50 Hz; evaluate the proposal's step-count error target of no greater than 15% per trial under its specified validation conditions. | Partial: configured 50 Hz six-axis stream and session count are visible. Independent sample-timing capture and reference-count error measurement remain open. | ![Serial](validation/sprint-1/esp32-https-behavior.png), ![dashboard](validation/sprint-1/dashboard.png) |
-
-HRS-05's proposal refers to an initial validated animal, while the final demo plan limits testing to bench and human-worn conditions. Record the actual test subject and conditions with the result; a bench or human-worn trial does not establish on-animal accuracy.
-
 ### 4. Conclusion
-
-**Final integration outcome:**
-
-**Remaining limitations:**
-
-**Future work:**
 
 ## References
 
