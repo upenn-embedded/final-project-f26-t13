@@ -1,9 +1,0 @@
-# Dedicated 8MB Feather ESP32-S3 layout. Preserve Adafruit app/UF2 offsets;
-# expose the final data region as spiffs, the partition label used by LittleFS.
-# Name, Type, SubType, Offset, Size, Flags
-nvs,      data, nvs,     0x9000,   0x5000,
-otadata,  data, ota,     0xe000,   0x2000,
-ota_0,    app,  ota_0,   0x10000,  0x200000,
-ota_1,    app,  ota_1,   0x210000, 0x200000,
-uf2,      app,  factory, 0x410000, 0x40000,
-spiffs,   data, spiffs,  0x450000, 0x3b0000,

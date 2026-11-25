@@ -46,3 +46,12 @@ __pycache__/
 
 # Local planning and validation notes.
 /docs/
+
+# Local notes and test-only tools.
+/firmware/*.zh-CN.md
+/firmware/esp32/gps_only/
+/firmware/tests/test_gps_only.cpp
+/firmware/README.md
+/cloud/SNAPSHOT.md
+/cloud/examples/
+/.vscode/

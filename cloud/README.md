@@ -2,9 +2,9 @@
 
 ESE5190 Fall 2026 Team 13 smart dog collar dashboard, streaming IMU step counter, behavior timeline and device HTTP contract.
 
-Site: https://paw-pulse-t13.appreciativecalf8.chatgpt.site
+Site: https://pawpulse.brynniiee102.com/
 
-The dashboard is publicly readable. Only the owner may edit/publish the Site or use browser controls. Owner controls require ChatGPT sign-in. ESP32 uploads require `Authorization: Bearer <PAW_DEVICE_API_KEY>` with a separately provisioned runtime secret. Never commit this credential. Device id: `paw-collar-01`.
+The dashboard is publicly readable. Only the owner may edit/publish the Site or use browser controls. Owner controls require the owner to sign in. ESP32 uploads require `Authorization: Bearer <PAW_DEVICE_API_KEY>` with a separately provisioned runtime secret. Never commit this credential. Device id: `paw-collar-01`.
 
 ## Features
 
