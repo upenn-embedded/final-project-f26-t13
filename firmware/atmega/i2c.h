@@ -40,11 +40,6 @@ i2c_status_t i2c_read_register(
     uint8_t *data
 );
 
-i2c_status_t i2c_write_register(
-    uint8_t address,
-    uint8_t reg,
-    uint8_t data);
-
 i2c_status_t i2c_read_burst(
     uint8_t address,
     uint8_t reg,
