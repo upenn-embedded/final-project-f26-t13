@@ -114,6 +114,10 @@ int main(void)
                 steps_ms = now;
                 have_steps = true;
             }
+        } else if (received == PAW_GPS_FRAME) {
+            paw_gps incoming;
+            paw_unpack_gps(frame, &incoming);
+            gps_receive(&incoming, now);
         } else if (received == PAW_COMMAND_FRAME) {
             paw_command command;
             paw_unpack_command(frame, &command);
@@ -124,6 +128,10 @@ int main(void)
             }
             ack_pending = true;
         }
+        /* Refresh display validity even between the once-per-second status frames. */
+        status.valid &= (uint16_t)~PAW_GPS_VALID;
+        if (gps_position(now, &status.latitude_e6, &status.longitude_e6))
+            status.valid |= PAW_GPS_VALID;
         status.valid = (status.valid & (uint16_t)~alarm_mask) | collar_alarm_flags(&status, now);
         if (ack_pending && esp_link_try_ack(&last_ack)) ack_pending = false;
 

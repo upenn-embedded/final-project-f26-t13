@@ -32,9 +32,9 @@ Sensors -> ATmega328PB -> UART -> ESP32 -> HTTPS -> Sites API + D1
                                                      -> Streaming step DSP
 ```
 
-ATmega owns sensor timing, local application logic and alarms; a local counter can independently supply its display. ESP32 handles network transport. Cloud DSP receives full raw batches for an independent count. The 100 ms buzzer deadline must not depend on cloud latency. Firmware is the student team's responsibility; none is generated here.
+ATmega owns sensor timing, the LCD and local alarms. ESP32 uploads raw IMU batches and sensor summaries over HTTPS, then returns confirmed cloud today/week step totals over bidirectional UART for the LCD. The bridge also forwards test-buzzer and threshold commands and transports device acknowledgements. Local alarm handling remains independent of network latency.
 
-The proposal specifies 50 Hz acceleration. The released classifier requires 100 Hz six-axis input. Coordinate sampling or explicitly validate resampling; the API rejects a falsely relabeled 50 Hz window.
+The live ICA step counter and rule-based activity classifier use the same 50 Hz six-axis batches (200 samples / four seconds). The four activity labels are Resting, Light activity, Active and Step-like movement. Legacy 100 Hz inference requests are preview-only and do not populate the live timeline.
 
 ## Interfaces
 

@@ -8,6 +8,7 @@
 #include <HTTPClient.h>
 #include <cJSON.h>
 #include <esp_system.h>
+#include <sys/time.h>
 #include <time.h>
 #include <math.h>
 #include <atomic>
@@ -15,6 +16,7 @@
 #include "resample.h"
 #include "cloud_step_totals.h"
 #include "telemetry_epoch.h"
+#include "gps_receiver.h"
 #if __has_include("config.h")
 #include "config.h"
 #else
@@ -24,11 +26,16 @@
 static constexpr size_t BATCH_SAMPLES = 200; /* four-second batches reduce request overhead */
 static constexpr size_t QUEUE_SAMPLES = 1000; /* twenty seconds at 50 Hz; bounded, not permanent storage */
 static constexpr uint16_t SAMPLE_RATE = 50;
-static constexpr int8_t ATMEGA_RX_PIN = 9; /* Feather pad 9, existing link. */
+static constexpr int8_t ATMEGA_RX_PIN = 11; /* Move ATmega uplink off GPS D9. */
 static constexpr int8_t ATMEGA_TX_PIN = 10; /* Feather pad 10, return link. */
+static constexpr int8_t GPS_RX_PIN = 9; /* Same tested GPS TXO -> D9 wiring. */
+static constexpr uint32_t GPS_BAUD = 9600;
+static_assert(GPS_RX_PIN != ATMEGA_RX_PIN && GPS_RX_PIN != ATMEGA_TX_PIN,
+              "GPS and ATmega must have separate UART pins");
 struct Received { paw_sample sample; uint32_t arrival, generation; };
 struct StatusReceived { paw_status status; uint32_t arrival, generation; Received imu; };
-static QueueHandle_t sampleQueue, statusQueue, commandAckQueue;
+static QueueHandle_t sampleQueue, statusQueue, commandAckQueue, gpsQueue;
+static SemaphoreHandle_t linkTxMutex;
 static std::atomic<uint32_t> goodFrames{0}, badFrames{0}, queueDrops{0};
 static bool cloudHalted;
 static uint32_t sessionNumber;
@@ -37,6 +44,23 @@ static char espEpoch[18];
 static paw_cloud_step_totals cloudSteps = {};
 static bool cloudStepsValid;
 static WiFiMulti wifiMulti;
+
+/* loop() returns GPS locally while uploaderTask sends steps/commands. Keep
+ * complete frames together; GPS returns must not wait for a cloud response. */
+static void sendReturnFrame(const uint8_t frame[PAW_FRAME_SIZE]) {
+    xSemaphoreTake(linkTxMutex, portMAX_DELAY);
+    Serial1.write(frame, PAW_FRAME_SIZE);
+    xSemaphoreGive(linkTxMutex);
+}
+
+static void setClockFromGps(const GpsFix &fix) {
+    if (time(nullptr) >= 1700000000) return;
+    struct tm utc = {};
+    utc.tm_year = fix.year - 1900; utc.tm_mon = fix.month - 1; utc.tm_mday = fix.day;
+    utc.tm_hour = fix.hour; utc.tm_min = fix.minute; utc.tm_sec = fix.second;
+    struct timeval tv = {mktime(&utc), fix.millis * 1000};
+    settimeofday(&tv, nullptr);
+}
 
 /* HTTPClient decodes chunked responses through writeToStream(). Cap memory
  * even if the server/proxy sends a missing or incorrect Content-Length.
@@ -168,7 +192,7 @@ static void handleCloudCommands(const cJSON *commands) {
         memcpy(pendingCommand.id, id, sizeof pendingCommand.id);
         uint8_t frame[PAW_FRAME_SIZE];
         paw_encode_command(frame, &pendingCommand.frame);
-        Serial1.write(frame, sizeof frame);
+        sendReturnFrame(frame);
         Serial.printf("[Return] Sent command %s\n", pendingCommand.id);
         break;
     }
@@ -180,7 +204,7 @@ static void sendStepTotals(const paw_cloud_step_totals &totals) {
                             (uint32_t)totals.lifetime, (uint32_t)totals.boot};
     uint8_t frame[PAW_FRAME_SIZE];
     paw_encode_steps(frame, &steps);
-    Serial1.write(frame, sizeof frame);
+    sendReturnFrame(frame);
     Serial.printf("[Return] TODAY=%lu WEEK=%lu\n", (unsigned long)steps.today,
                   (unsigned long)steps.week);
 }
@@ -249,9 +273,8 @@ static String telemetryBody(const Received &last, const paw_status &status, uint
     bool heartValid = (status.valid & PAW_BPM_VALID) && status.bpm >= 1 && status.bpm <= 400;
     bool tempValid = (status.valid & PAW_TEMP_VALID) &&
                      status.centi_c >= -4000 && status.centi_c <= 12500;
-    bool gpsValid = (status.valid & PAW_GPS_VALID) &&
-                    status.latitude_e6 >= -90000000 && status.latitude_e6 <= 90000000 &&
-                    status.longitude_e6 >= -180000000 && status.longitude_e6 <= 180000000;
+    GpsReceived gps;
+    const bool gpsValid = xQueuePeek(gpsQueue, &gps, 0) == pdTRUE && gps.fresh(millis());
     String body; body.reserve(1200);
     body = "{\"schema_version\":1,\"device_id\":\"paw-collar-01\",\"boot_id\":\"";
     /* EEPROM erase can reuse an AVR boot counter. Distinguish observations of
@@ -259,7 +282,9 @@ static String telemetryBody(const Received &last, const paw_status &status, uint
      */
     body += bootName(status.boot) + "-" + espEpoch + "-" + String(generation) + "\",\"seq\":" + String(status.seq);
     body += ",\"uptime_ms\":" + String(status.time_ms);
-    body += ",\"recorded_at\":null,\"source\":\"device\",\"sensors\":{\"imu\":{\"valid\":";
+    body += ",\"recorded_at\":";
+    if (gpsValid) body += "\"" + String(gps.fix.utc) + "\""; else body += "null";
+    body += ",\"source\":\"device\",\"sensors\":{\"imu\":{\"valid\":";
     body += fresh ? "true" : "false";
     body += fresh ? ",\"sample_rate_hz\":50,\"accel_g\":" : ",\"sample_rate_hz\":0,\"accel_g\":";
     if (fresh) appendVector(body, s, 0); else body += "null";
@@ -276,9 +301,9 @@ static String telemetryBody(const Received &last, const paw_status &status, uint
     body += "},\"gps\":{\"valid\":";
     body += gpsValid ? "true" : "false";
     body += ",\"latitude\":";
-    if (gpsValid) body += String(status.latitude_e6 / 1000000.0, 6); else body += "null";
+    if (gpsValid) body += String(gps.fix.latitude_e6 / 1000000.0, 6); else body += "null";
     body += ",\"longitude\":";
-    if (gpsValid) body += String(status.longitude_e6 / 1000000.0, 6); else body += "null";
+    if (gpsValid) body += String(gps.fix.longitude_e6 / 1000000.0, 6); else body += "null";
     body += "}},";
     body += "\"step_count\":null,\"alarms\":{\"temperature_high\":";
     body += status.valid & PAW_TEMP_ALARM ? "true" : "false";
@@ -315,7 +340,7 @@ static bool upload(const char *path, const String &body, bool telemetry) {
         if (wifiState != WL_CONNECTED) {
             Serial.printf("[WiFi] Not connected: status=%d (0=idle,1=SSID unavailable,3=connected,4=failed,5=lost,6=disconnected). Check hotspot/password/2.4GHz.\n", wifiState);
         } else if (clockNow <= 1700000000) {
-            Serial.printf("[Time] WiFi connected, IP=%s; waiting for SNTP. unix=%lld; HTTPS not attempted.\n", WiFi.localIP().toString().c_str(), (long long)clockNow);
+            Serial.printf("[Time] WiFi connected, IP=%s; waiting for SNTP or GPS UTC. unix=%lld; HTTPS not attempted.\n", WiFi.localIP().toString().c_str(), (long long)clockNow);
         } else {
             Serial.printf("[Network] IP=%s RSSI=%d unix=%lld; attempting HTTPS.\n", WiFi.localIP().toString().c_str(), WiFi.RSSI(), (long long)clockNow);
             tls.setCACert(ROOT_CA_PEM);
@@ -434,7 +459,7 @@ static bool configureKnownNetworks() {
 static void wifiTask(void *) {
     bool wasConnected = false;
     for (;;) {
-        const bool connected = wifiMulti.run(8000) == WL_CONNECTED;
+        const bool connected = wifiMulti.run(30000) == WL_CONNECTED;
         if (connected && !wasConnected) {
             Serial.printf("[WiFi] Connected to %s; IP=%s RSSI=%d\n",
                           WiFi.SSID().c_str(), WiFi.localIP().toString().c_str(), WiFi.RSSI());
@@ -538,17 +563,24 @@ void setup() {
     sampleQueue = xQueueCreate(QUEUE_SAMPLES, sizeof(Received));
     statusQueue = xQueueCreate(1, sizeof(StatusReceived));
     commandAckQueue = xQueueCreate(1, sizeof(paw_ack));
-    if (!sampleQueue || !statusQueue || !commandAckQueue) {
+    gpsQueue = xQueueCreate(1, sizeof(GpsReceived));
+    linkTxMutex = xSemaphoreCreateMutex();
+    if (!sampleQueue || !statusQueue || !commandAckQueue || !gpsQueue || !linkTxMutex) {
         Serial.println("[STOP] Queue allocation failed."); for (;;) delay(1000);
     }
     Serial1.setRxBufferSize(4096);
     Serial1.begin(PAW_UART_BAUD, SERIAL_8N1, ATMEGA_RX_PIN, ATMEGA_TX_PIN);
+    Serial2.setRxBufferSize(4096);
+    Serial2.begin(GPS_BAUD, SERIAL_8N1, GPS_RX_PIN, -1); /* RX only; D10 belongs to Serial1. */
+    setenv("TZ", "UTC0", 1); tzset();
+    Serial.println("[Pins] GPS TXO -> D9 (9600); ATmega uplink -> D11, return D10 (38400).");
     if (CLOUD_UPLOAD_ENABLED) {
         cloudHalted = !cloudConfigOK() || !configureKnownNetworks();
         if (cloudHalted) Serial.println("[Config] Fill config.h, CA and verified IMU scales; UART remains active.");
         else {
             WiFi.mode(WIFI_STA);
             WiFi.setAutoReconnect(false); /* WiFiMulti owns reconnection/failover. */
+            WiFi.setSleep(false); /* Same hotspot setting as the tested GPS-only sketch. */
             configTzTime("UTC0", "pool.ntp.org", "time.nist.gov");
             if (xTaskCreate(wifiTask, "wifi_multi", 4096, nullptr, 1, nullptr) != pdPASS) {
                 cloudHalted = true;
@@ -562,6 +594,8 @@ void setup() {
 }
 
 void loop() {
+    static GpsReceiver gpsReceiver;
+    static uint32_t gpsBytes, lastGpsReturn;
     static paw_parser parser = {};
     static TelemetryEpoch epoch;
     static uint32_t lastLog;
@@ -571,7 +605,23 @@ void loop() {
     static bool haveStatus;
     static uint32_t statusFrames, statusArrival;
     static paw_status status = {};
-    while (Serial1.available()) {
+    // Bound each drain so neither GPS nor the 50 Hz ATmega stream can starve the other.
+    for (unsigned remaining = 512; remaining && Serial2.available(); --remaining) {
+        ++gpsBytes;
+        if (gpsReceiver.feed((char)Serial2.read(), millis())) {
+            const GpsReceived &gps = gpsReceiver.snapshot();
+            setClockFromGps(gps.fix);
+            xQueueOverwrite(gpsQueue, &gps);
+        }
+    }
+    if (millis() - lastGpsReturn >= 1000) {
+        lastGpsReturn = millis();
+        const paw_gps gps = gpsReceiver.snapshot().returnFrame(lastGpsReturn);
+        uint8_t frame[PAW_FRAME_SIZE];
+        paw_encode_gps(frame, &gps);
+        sendReturnFrame(frame);
+    }
+    for (unsigned remaining = 512; remaining && Serial1.available(); --remaining) {
         uint8_t next = (uint8_t)Serial1.read();
         int result = paw_feed_frame(&parser, next);
         if (result < 0) { ++badFrames; continue; }
@@ -620,11 +670,15 @@ void loop() {
             Serial.print(" bpm=");
             if (status.valid & PAW_BPM_VALID) Serial.print(status.bpm);
             else Serial.print("NA");
-            if (status.valid & PAW_GPS_VALID)
-                Serial.printf(" gps_fix=1 lat=%.6f lon=%.6f\n",
-                              status.latitude_e6 / 1000000.0, status.longitude_e6 / 1000000.0);
-            else Serial.println(" gps_fix=0");
+            Serial.println();
         }
+        const GpsReceived &gps = gpsReceiver.snapshot();
+        Serial.printf("[GPS] rx_bytes=%lu recent_real_fix=%d",
+                      (unsigned long)gpsBytes, gps.fresh(millis()));
+        if (gps.fresh(millis()))
+            Serial.printf(" UTC=%s lat=%.6f lon=%.6f", gps.fix.utc,
+                          gps.fix.latitude_e6 / 1000000.0, gps.fix.longitude_e6 / 1000000.0);
+        Serial.println();
     }
     delay(1);
 }

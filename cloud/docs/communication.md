@@ -4,11 +4,11 @@ This is the application contract for the Team 13 collar and Paw Pulse cloud dash
 
 ## Architecture
 
-The ATmega328PB owns sensor acquisition, local display, local step-count logic, alarm decisions and buzzer control. ESP32 is a Wi-Fi/TLS transport module: it forwards MCU data to the Site, returns cloud commands to the MCU and transports acknowledgements. Cloud step DSP, behavior inference and the dashboard run outside the MCU. Do not move the 100 ms local alarm requirement into an Internet round trip.
+The ATmega328PB owns sensor acquisition, the local display, alarm decisions and buzzer control. Its current main displays cloud today/week step totals returned through the ESP32. ESP32 is a Wi-Fi/TLS transport module: it forwards MCU data to the Site, returns cloud commands to the MCU and transports acknowledgements. Cloud step DSP, behavior inference and the dashboard run outside the MCU. Do not move the 100 ms local alarm requirement into an Internet round trip.
 
 The three main sensor groups are IMU, heart rate and contact temperature. GPS is a separate optional location field already present in the proposal. Battery voltage, RSSI and per-sensor validity make missing modules and broken connections visible.
 
-Use HTTPS request/response for the first version. The MCU/ESP32 publishes one summary every second. The JSON response carries pending downlink commands, so a separate inbound connection or MQTT broker is not required. Remote command latency includes the one-second poll interval plus network and processing time. It is not a 100 ms control path.
+The bridge uses HTTPS request/response and normally uploads one summary every four seconds. The response carries pending downlink commands, so a separate inbound connection or MQTT broker is not required. Remote command latency includes the upload interval plus network and processing time. The local 100 ms buzzer deadline remains on the ATmega.
 
 ## Site access
 
@@ -102,7 +102,7 @@ Keep TLS certificate verification enabled. Use bounded request timeouts, one out
 
 Owner UI: `POST /api/v1/commands` with `{ "type": "start_session", "payload": {} }`.
 
-Allowed commands: `start_session`, `stop_session`, `reset_steps`, `test_buzzer`, `set_thresholds`. The first four have an empty payload. A threshold payload can include `thresholdsEnabled`, `temperatureHighC`, `heartRateLowBpm` and `heartRateHighBpm`; low must be below high. Commands expire after 60 seconds and are returned on subsequent device uploads until acknowledged or expired. At most 16 unexpired commands can be pending.
+The cloud API accepts `start_session`, `stop_session`, `reset_steps`, `test_buzzer` and `set_thresholds`. The current bridge forwards only `test_buzzer` and `set_thresholds` to the ATmega; the session/reset commands are not implemented by this bridge. The first four have an empty payload. A threshold payload can include `thresholdsEnabled`, `temperatureHighC`, `heartRateLowBpm` and `heartRateHighBpm`; low must be below high. Commands expire after 60 seconds and are returned on subsequent device uploads until acknowledged or expired. At most 16 unexpired commands can be pending.
 
 The MCU must deduplicate command IDs, reject expired or unsupported commands, apply each accepted command only once and send its result back through ESP32. Include acknowledgements in a later summary:
 
@@ -134,7 +134,7 @@ D1 retains the latest 10,000 summary records, 1,000 alert events, approximately 
 
 ## MCU-to-ESP32 transport planning
 
-Agree a UART configuration before implementing firmware; 115200 baud, 8 data bits, no parity and 1 stop bit is a practical initial setting to verify on the actual boards. Confirm common ground and voltage-level compatibility. The team should define framing, maximum frame size, checksum, timeout and acknowledgement behavior in its own firmware implementation. Summary messages are one per second; raw model samples need a separate stream. Avoid building a full 100-sample JSON body in the ATmega328PB's limited SRAM: stream sample frames and use ESP32's network transport buffering. Sensor interpretation and alarm decisions stay on the MCU or cloud; ESP32 only handles transport.
+The implemented ATmega–ESP32 UART is bidirectional at 38400 baud, 8 data bits, no parity and 1 stop bit. The shared `firmware/esp32/paw_bridge/wire_protocol.h` defines binary frames, CRC validation, sensor/status payloads, returned step totals and command acknowledgements. ESP32 USB debug output uses 115200 baud separately. The ATmega streams individual frames; ESP32 buffers and uploads 200 six-axis samples at 50 Hz per four-second step batch. Confirm common ground and voltage-level compatibility. Sensor acquisition and local alarms continue independently of HTTPS.
 
 The ESP32 forwards the six-axis 50 Hz stream to the cloud. The same samples drive ICA step counting and activity classification. Summary telemetry cannot reconstruct a missing IMU window.
 
@@ -152,19 +152,19 @@ The ESP32 forwards the six-axis 50 Hz stream to the cloud. The same samples driv
 | `source` | `device`, `replay`, or `simulation`; keep fixed within a session |
 | `samples` | Chronological rows `[ax,ay,az,gx,gy,gz]`, acceleration in g and angular velocity in degrees/second |
 
-Each request contains 0.5–10 seconds, at most 2,000 rows and 192 KiB JSON. Start with one second of 50 Hz samples per batch. Keep raw sensor acquisition at a fixed rate even when Wi-Fi stalls. Stream samples over UART into a bounded ESP32 transport buffer; do not build a large JSON document in ATmega SRAM.
+Each request contains 0.5–10 seconds, at most 2,000 rows and 192 KiB JSON. The current bridge sends four seconds of 50 Hz samples (200 rows) per batch. Keep raw sensor acquisition at a fixed rate even when Wi-Fi stalls. Stream samples over UART into a bounded ESP32 transport buffer; do not build a large JSON document in ATmega SRAM.
 
 The next start time must equal `previous start_time_ms + previous row count * 1000 / sampleRateHz`. Rate and source cannot change in a session. Missing data, reordering and conflicting retries return 409 rather than inventing samples. A new session resets the session count and gait confirmation. The dashboard lifetime total sums all saved device session counts. Exact retries return the original result with `duplicate:true` and do not count twice. Recent batch identities are retained up to 20,000; older retries are rejected by the session sequence check.
 
 Responses include `totalSteps`, `addedSteps`, `cadenceSpm`, `status`, `pendingCandidates`, `quality`, `reasons`, sampling offsets and source. The ICA detector selects every fifth sample from the 50 Hz device stream and uses the original 10 Hz acceleration thresholds. Quality fields describe signal properties, not an accuracy percentage. The intended step definition is alternating forelimb footfalls; the mapping from collar cycles requires video validation. See [algorithm design](step-algorithm.md).
 
-`GET /api/v1/steps` reads the current result; `/api/v1/dashboard` includes it as `stepCounter`. A device result takes priority over replay/simulation. The homepage shows `lifetimeSteps` across all saved device sessions and the latest batch increment when live; `/steps` displays explicitly labeled recording analyses. Existing `reset_steps` commands target the device counter. Reset cloud DSP by starting a new raw-data session; do not assume the command changes a cloud session automatically.
+`GET /api/v1/steps` reads the current result; `/api/v1/dashboard` includes it as `stepCounter`. A device result takes priority over replay/simulation. The homepage shows `weekSteps` for the current New York week and the latest batch increment when live; `/steps` displays explicitly labeled recording analyses. Existing `reset_steps` commands target the device counter. Reset cloud DSP by starting a new raw-data session; do not assume the command changes a cloud session automatically.
 
 ## Behavior timeline
 
 Device activity is saved once per accepted step batch. Owner replay can provide optional `recorded_at`, an ISO-8601 timestamp with timezone for the end of the window. See the [activity contract](model.md).
 
-The dashboard merges adjacent same-label, same-source, same-time-basis windows. Unknown gaps are excluded; overlapping/retried windows do not double their duration. Both start/end and observed duration are shown. The current log covers up to 500 recent inference windows (about 8 minutes 20 seconds at continuous 1 Hz), with per-source behavior totals. Older results without time windows do not create durations. This is a recent observation log, not continuous all-day tracking. The 50 Hz step counter and 100 Hz behavior model have separate input contracts; do not relabel 50 Hz samples to make a behavior window.
+The dashboard merges adjacent same-label, same-source, same-time-basis windows. Unknown gaps are excluded; overlapping/retried windows do not double their duration. Both start/end and observed duration are shown. The current log covers up to 500 recent inference windows (about 8 minutes 20 seconds at continuous 1 Hz), with per-source behavior totals. Older results without time windows do not create durations. This is a recent observation log, not continuous all-day tracking. The live ICA step counter and activity classifier share the same 50 Hz batch. Legacy 100 Hz inference requests remain preview-only and do not enter the timeline.
 
 ## Step totals and timed device log
 
@@ -188,4 +188,4 @@ An unchanged retry does not add another ledger entry. Its original DSP result is
 
 The durable `paw_step_ledger` is separate from the capped request-retry table. On first use after migration, retained historical batches are imported once using their original receipt timestamps. Older session totals whose batch timestamps were already pruned stay in `lifetimeSteps` and appear as `untimedSteps`; they are not assigned invented dates. GET `/api/v1/steps` and the dashboard include the latest 100 timed real-device updates under `history`, plus the latest 100 positive hourly aggregates under `hourlyHistory`.
 
-The ESP32 sketch reads and retains all four aggregate fields and logs `lifetime`, `today`, `week`, and `esp_boot` separately. Reflash the updated sketch to enable this behavior. Its current UART remains receive-only; this change does not implement sending totals back to the ATmega LCD.
+The ESP32 sketch reads all four aggregate fields and logs `lifetime`, `today`, `week`, and `esp_boot` separately. After a confirmed step response it sends today/week totals over the return UART. The ATmega consumes that frame and updates the LCD; the user has confirmed LCD return operation. This does not replace the independent local alarm path.

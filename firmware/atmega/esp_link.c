@@ -91,7 +91,7 @@ int esp_link_poll(uint8_t *frame) {
         uint8_t byte = rx[rx_tail];
         rx_tail = (rx_tail + 1U) & 127U;
         int type = paw_feed_frame(&rx_parser, byte);
-        if (type == PAW_STEPS_FRAME || type == PAW_COMMAND_FRAME) {
+        if (type == PAW_STEPS_FRAME || type == PAW_COMMAND_FRAME || type == PAW_GPS_FRAME) {
             rx_frame_seen = true;
             memcpy(frame, rx_parser.bytes, PAW_FRAME_SIZE);
             return type;

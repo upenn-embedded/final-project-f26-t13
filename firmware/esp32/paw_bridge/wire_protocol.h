@@ -15,7 +15,7 @@ typedef struct {
 
 enum {
     PAW_IMU_FRAME = 1, PAW_STATUS_FRAME = 2, PAW_STEPS_FRAME = 3,
-    PAW_COMMAND_FRAME = 4, PAW_ACK_FRAME = 5
+    PAW_COMMAND_FRAME = 4, PAW_ACK_FRAME = 5, PAW_GPS_FRAME = 6
 };
 enum {
     PAW_TEMP_VALID = 1, PAW_BPM_VALID = 2, PAW_GPS_VALID = 4,
@@ -41,6 +41,13 @@ typedef struct {
     uint8_t id[PAW_COMMAND_ID_SIZE];
     uint8_t result;
 } paw_ack;
+/* ESP -> ATmega display cache, independent of Wi-Fi/cloud availability. */
+#define PAW_GPS_TIMEOUT_MS 3000UL
+typedef struct {
+    uint8_t valid;
+    uint16_t age_ms;
+    int32_t latitude_e6, longitude_e6;
+} paw_gps;
 typedef struct {
     uint32_t boot, seq, time_ms; /* same 20 ms slot numbering as the IMU */
     uint16_t valid;
@@ -75,7 +82,7 @@ static inline uint16_t paw_crc(const uint8_t *p, size_t n) {
 static inline int paw_frame_type(const uint8_t *p) {
     if (p[0] != 0xa5 || p[1] != 0x5a || p[2] != 1 ||
         paw_get16(p + 30) != paw_crc(p, 30)) return -1;
-    return p[3] >= PAW_IMU_FRAME && p[3] <= PAW_ACK_FRAME ? p[3] : -1;
+    return p[3] >= PAW_IMU_FRAME && p[3] <= PAW_GPS_FRAME ? p[3] : -1;
 }
 static inline int16_t paw_get_i16(const uint8_t *p) {
     uint16_t v = paw_get16(p);
@@ -165,6 +172,22 @@ static inline void paw_encode_ack(uint8_t *p, const paw_ack *ack) {
 static inline void paw_unpack_ack(const uint8_t *p, paw_ack *ack) {
     memcpy(ack->id, p + 4, PAW_COMMAND_ID_SIZE);
     ack->result = p[20];
+}
+
+static inline void paw_encode_gps(uint8_t *p, const paw_gps *gps) {
+    paw_start_frame(p, PAW_GPS_FRAME);
+    p[4] = gps->valid;
+    paw_put16(p + 5, gps->age_ms);
+    paw_put32(p + 7, (uint32_t)gps->latitude_e6);
+    paw_put32(p + 11, (uint32_t)gps->longitude_e6);
+    paw_put16(p + 30, paw_crc(p, 30));
+}
+
+static inline void paw_unpack_gps(const uint8_t *p, paw_gps *gps) {
+    gps->valid = p[4];
+    gps->age_ms = paw_get16(p + 5);
+    gps->latitude_e6 = paw_get_i32(p + 7);
+    gps->longitude_e6 = paw_get_i32(p + 11);
 }
 
 typedef struct { uint8_t bytes[PAW_FRAME_SIZE]; uint8_t used; } paw_parser;
