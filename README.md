@@ -361,19 +361,38 @@ All sensor boards, the LCD, the buzzer and the ESP32 work together on the breadb
 - **Main risk:** fitting the boards, sensors and battery into a wearable size while keeping the heart-rate and temperature sensors in contact. We will test the fit as soon as the enclosure is printed and adjust the layout if needed.
 - **Questions for the teaching team:** no help needed at this time.
 
-## Final Report
+## Final Demonstration — December 4, 2026
 
-### 1. Video
+The assembled Paw Pulse prototype was demonstrated with live sensor readings on the collar LCD and the [Paw Pulse dashboard](https://pawpulse.brynniiee102.com).
 
-### 2. Images
+### 1. Final Prototype
 
-### 3. Results
+<p align="center"><img src="validation/final-demo/demo-day.jpg" alt="Demo-day photo of the assembled Paw Pulse collar with its LCD running beside the live dashboard and enclosure diagram" width="560"></p>
 
-#### 3.1 Software Requirements Specification (SRS) Results
+<p align="center"><img src="validation/final-demo/enclosure-exploded-view.png" alt="Exploded enclosure layout showing the cover, display, battery space, controller boards, breadboard, sensors and base" width="800"></p>
 
-#### 3.2 Hardware Requirements Specification (HRS) Results
+The exploded view shows the enclosure layout; component labels reflect earlier design revisions.
 
-### 4. Conclusion
+### 2. Final Project Requirements
+
+| Requirement (Manual, p. 3) | Final implementation |
+| --- | --- |
+| 1. At least three course topics | **Timers:** 50 Hz sampling and buzzer PWM. **Interrupts:** timer ticks and UART receive/transmit. **Advanced topics:** cloud DSP, IoT and Wi-Fi communication. |
+| 2. At least two output devices | ST7789 LCD and PWM-driven buzzer. |
+| 3. At least two input devices | LSM6DSO IMU, TMP117 temperature sensor, SEN0344 heart-rate module and PA1010D GPS. |
+| 5. I²C or SPI peripheral | I²C sensor acquisition and SPI LCD control, plus bidirectional UART between the ATmega and ESP32. |
+| 6. Complexity beyond Lab 3 | Concurrent sensing, local alarms, cloud step counting, activity classification, GPS history and remote commands. |
+| 7. System integration | A battery-powered, enclosed prototype combines the sensors, LCD, buzzer and two-way cloud communication in one running system. |
+
+### 3. SRS and HRS Summary
+
+**SRS:** The integrated system provides 50 Hz IMU acquisition, heart-rate and temperature updates, GPS reporting, LCD refresh, four-second uploads and local buzzer alarms. The earlier MVP section contains the requirement-by-requirement results; cloud step totals also return to the collar LCD.
+
+**HRS:** The electronics are integrated into the printed enclosure, and the earlier MVP results report over two hours of battery operation, a 4.78–4.90 V supply rail and 9.1% step-count error in one human walking trial. Reference temperature accuracy, stationary GPS accuracy and on-animal step accuracy remain unverified.
+
+### 4. Adjustments from the Proposal
+
+The final hardware uses the LSM6DSO, SEN0344 and Feather ESP32-S3, with GPS connected directly to the ESP32 over UART. Step counting runs in the cloud, activity classification uses four coarse motion labels, and a single LCD status page with web-based controls replaces the proposed button-switched pages.
 
 ## References
 
