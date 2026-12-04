@@ -378,7 +378,7 @@ The exploded view shows the enclosure layout; component labels reflect earlier d
 | Requirement (Manual, p. 3) | Final implementation |
 | --- | --- |
 | 1. At least three course topics | **Timers:** 50 Hz sampling and buzzer PWM. **Interrupts:** timer ticks and UART receive/transmit. **Advanced topics:** cloud DSP, IoT and Wi-Fi communication. |
-| 2. At least two output devices | ST7789 LCD and PWM-driven buzzer. |
+| 2. At least two output devices | ST7789 LCD and website dashboard. |
 | 3. At least two input devices | LSM6DSO IMU, TMP117 temperature sensor, SEN0344 heart-rate module and PA1010D GPS. |
 | 5. I²C or SPI peripheral | I²C sensor acquisition and SPI LCD control, plus bidirectional UART between the ATmega and ESP32. |
 | 6. Complexity beyond Lab 3 | Concurrent sensing, local alarms, cloud step counting, activity classification, GPS history and remote commands. |
