@@ -1,0 +1,25 @@
+{% assign media = site.data.media[include.id] %}
+{% if media %}
+<figure class="report-media{% if media.type == 'video' or media.type == 'embed' %} report-video{% endif %}" id="media-{{ include.id }}">
+  {% if media.src and media.src != '' %}
+    {% assign source = media.src %}
+    {% assign beginning = source | slice: 0, 1 %}
+    {% if beginning == '/' %}{% assign source = source | relative_url %}{% endif %}
+    {% case media.type %}
+      {% when 'embed' %}
+        <div class="embed-frame"><iframe src="{{ source | escape }}" title="{{ media.title | escape }}" loading="lazy" allowfullscreen></iframe></div>
+      {% when 'video' %}
+        <video controls preload="metadata" aria-label="{{ media.title | escape }}"><source src="{{ source | escape }}">Your browser cannot play this video. <a href="{{ source | escape }}">Open the demo video</a>.</video>
+      {% else %}
+        <img src="{{ source | escape }}" alt="{{ media.alt | default: media.title | escape }}" loading="lazy">
+    {% endcase %}
+  {% else %}
+    <div class="media-placeholder{% if media.type == 'video' or media.type == 'embed' %} video-placeholder{% endif %}">
+      <span class="placeholder-label">{% if media.type == 'video' or media.type == 'embed' %}Video{% else %}Image{% endif %} to be added</span>
+      <strong>{{ media.title }}</strong>
+      <span>{{ media.prompt }}</span>
+    </div>
+  {% endif %}
+  <figcaption>{{ media.caption }}{% if media.source_url %} <a href="{{ media.source_url | escape }}">Repository original</a>.{% endif %}</figcaption>
+</figure>
+{% endif %}

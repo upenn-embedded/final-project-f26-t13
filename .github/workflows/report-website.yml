@@ -1,0 +1,62 @@
+name: Publish report website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "report website/**"
+      - ".github/workflows/report-website.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v5
+      - name: Set the published site address
+        env:
+          PAGES_ORIGIN: ${{ steps.pages.outputs.origin }}
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          config = Path("report website/_config.yml")
+          text = config.read_text()
+          for key, value in [("url", os.environ["PAGES_ORIGIN"]), ("baseurl", os.environ["PAGES_BASE_PATH"])]:
+              text = re.sub(r"^" + key + r":.*$", key + ": " + json.dumps(value), text, flags=re.MULTILINE)
+          config.write_text(text)
+          PY
+      - name: Build report with Jekyll
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: "./report website"
+          destination: "./_site"
+      - name: Upload website artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ./_site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

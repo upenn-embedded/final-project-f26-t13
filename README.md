@@ -13,7 +13,7 @@
 
 **GitHub Repository URL:** https://github.com/upenn-embedded/final-project-f26-t13
 
-**GitHub Pages Website URL:** TBD (for final submission)
+**GitHub Pages Website:** [Paw Pulse report](https://fantastic-adventure-y9pnelg.pages.github.io/) · [Website source](report%20website/index.md)
 
 **Live Dashboard URL:** [Paw Pulse](https://pawpulse.brynniiee102.com)
 
@@ -393,6 +393,41 @@ The exploded view shows the enclosure layout; component labels reflect earlier d
 ### 4. Adjustments from the Proposal
 
 The final hardware uses the LSM6DSO, SEN0344 and Feather ESP32-S3, with GPS connected directly to the ESP32 over UART. Step counting runs in the cloud, activity classification uses four coarse motion labels, and a single LCD status page with web-based controls replaces the proposed button-switched pages.
+
+## Final Report (Website)
+
+The [English final-report website](report%20website/index.md) is prepared in this repository's `report website/` directory using the Minimal theme. It covers the final system, data and control flow, all six SRS and five HRS items, design changes, team contributions and reflection. [Website setup and media instructions](report%20website/SETUP.md) describe local preview and publishing from this same course repository. The `Publish report website` GitHub Actions workflow automatically deploys changes to `report website/` after they reach `main`. Teammates with repository write access can edit the report Markdown, media configuration and styles directly on GitHub. The current Pages site is private and requires the appropriate GitHub access.
+
+### Demonstration video and product images
+
+**Video placeholder:** add an accessible final demonstration of five minutes or less, with clear narration. Show concurrent sensing, the LCD and dashboard, returned cloud step totals, GPS and a controlled alarm test.
+
+**Product images:** the website includes the repository's demo-day photograph, enclosure exploded layout, integrated system diagram, dashboard, outdoor GPS photograph and supply-rail capture. The enclosure illustration is labeled as a design drawing. Additional exterior angles and an actual interior photograph are still needed; video and timing captures remain placeholders. Earlier prototype and CAD images above remain part of the development record.
+
+### Validation summary
+
+The MVP tables above give the requirement-by-requirement observations. The website distinguishes demonstrated operation and reported measurements from numerical deadlines inferred from firmware scheduling.
+
+| Requirement | Method and reported result | Evidence limit |
+| --- | --- | --- |
+| SRS-01 · Motion sampling and steps | Timer1 schedules 20 ms slots; the cloud receives a 50 Hz stream and step totals update with four-second uploads. | A timestamp capture is needed to establish the ±2 ms sampling bound under concurrent load. |
+| SRS-02 · Health reporting | Finger-contact test and telemetry log: 291 valid BPM values; TMP117 reads every 1.00–1.02 s; all 4,862 records carried temperature. | Internal PPG sampling rate and physiological accuracy require separate evidence. |
+| SRS-05 · Upload and dashboard | HTTP 200 responses; 4,572 of 4,862 reported intervals were exactly four seconds. The dashboard polls once per second. | Paired upload/browser timestamps are needed to establish the three-second display bound. |
+| HRS-01 · Interfaces | Integrated operation of I²C sensors, SPI LCD and two-way ATmega–ESP32 UART; GPS uses UART to the ESP32. | Add the prescribed bus traces. |
+| HRS-04 · Battery and rail | Reported runtime exceeded two hours without resets; scope extrema were 4.78–4.90 V, inside the required 4.75–5.25 V band. | Preserve the load conditions and original scope/runtime records; the extrema span 120 mV, while the earlier caption separately states 100 mV peak-to-peak. |
+| HRS-05 · Step count | One-minute human walk: 44 manual steps and 48 algorithm steps; absolute relative error = 4/44 = 9.1%. | This single human trial does not establish animal-specific accuracy. |
+
+Temperature reference accuracy, stationary GPS accuracy, GPS/display/alarm timing bounds and animal-specific results remain open. The final documented digital sensor interfaces also do not establish the manual's analog-input/MCU-ADC requirement. The report records these gaps without treating them as completed tests.
+
+### Conclusion and reflection
+
+The main accomplishment was completing an enclosed, battery-powered system with concurrent sensing, local feedback and a two-way cloud link. Health measurements and motion travel from the ATmega through the ESP32 to the dashboard, while step totals and commands return to the collar LCD and local controller.
+
+Bring-up showed why the actual sensor identity and module protocol must be checked before integration. Stable finger contact mattered for repeated BPM results. Combining fast motion sampling, slower health readings, display transfers and network batches made timing responsibilities explicit. Mechanical assembly added constraints around board dimensions, battery space, wiring and sensor contact.
+
+Our approach changed from MCU-side steps and button-switched pages to cloud step processing, a single LCD status page and dashboard controls. The final hardware also changed from several proposed components, as described in the final demonstration section above.
+
+Starting again, we would capture reference measurements and timing traces earlier, freeze the final component list sooner, and reserve more time for enclosure fit and contact tests. Next steps are controlled temperature and stationary GPS comparisons, repeated reference-counted walks, synchronized timing measurements, and animal recordings before making pet-specific accuracy claims.
 
 ## References
 

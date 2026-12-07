@@ -62,3 +62,13 @@ __pycache__/
 /LOCAL-*
 *.tar.gz
 *.zip
+
+# Local report output and dependencies.
+/report website/_site/
+/report website/.jekyll-cache/
+/report website/.sass-cache/
+/report website/.bundle/
+/report website/vendor/
+
+# The README PDF is submitted separately and is not published to GitHub.
+/README.pdf
