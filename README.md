@@ -400,9 +400,9 @@ The [English final-report website](report%20website/index.md) is prepared in thi
 
 ### Demonstration video and product images
 
-**Demonstration video:** [Watch on the report website](https://upenn-embedded.github.io/final-project-f26-t13/#demonstration) · [Open MP4](https://upenn-embedded.github.io/final-project-f26-t13/assets/media/final-demonstration.mp4). Duration: 3 minutes 35 seconds.
+**Video placeholder:** add an accessible final demonstration of five minutes or less, with clear narration. Show concurrent sensing, the LCD and dashboard, returned cloud step totals, GPS and a controlled alarm test.
 
-**Product images:** the website includes the repository's demo-day photograph, enclosure exploded layout, integrated system diagram, dashboard, outdoor GPS photograph and supply-rail capture. The enclosure illustration is labeled as a design drawing. Additional exterior angles and an actual interior photograph are still needed; timing captures remain placeholders. Earlier prototype and CAD images above remain part of the development record.
+**Product images:** the website includes the repository's demo-day photograph, enclosure exploded layout, integrated system diagram, dashboard, outdoor GPS photograph and supply-rail capture. The enclosure illustration is labeled as a design drawing. Additional exterior angles and an actual interior photograph are still needed; video and timing captures remain placeholders. Earlier prototype and CAD images above remain part of the development record.
 
 ### Validation summary
 

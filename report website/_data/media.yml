@@ -1,10 +1,11 @@
 # Set src when the real media is ready. A blank src renders a labeled placeholder.
 # Local paths start with /assets/media/; baseurl is added by the media include.
 demo-video:
-  type: video
-  src: /assets/media/final-demonstration.mp4
-  title: Paw Pulse final demonstration
-  caption: "Paw Pulse final demonstration video · 3 minutes 35 seconds."
+  type: embed
+  src: ""
+  title: Final demonstration
+  prompt: "A narrated walkthrough of the running collar, LCD, dashboard, GPS and alarm. Maximum 5 minutes."
+  caption: "Final demonstration video — pending. The submitted video must be accessible to the teaching team and have clear audio."
 exterior:
   type: image
   src: /assets/media/demo-day.jpg

@@ -20,7 +20,7 @@ Final demonstration: December 4, 2026
   <div><strong>9.1%</strong><span>Step error · one human walk</span></div>
 </div>
 
-<div class="report-note"><p>This draft summarizes the latest project README and includes images from its development record. The demonstration video is included below; timing evidence and additional product photographs are still to be added. Measured results, reported observations and open validation work are identified separately.</p></div>
+<div class="report-note"><p>This draft summarizes the latest project README and includes images from its development record. Video, timing evidence and additional product photographs are still to be added. Measured results, reported observations and open validation work are identified separately.</p></div>
 
 ## Overview
 {: #overview}
@@ -32,7 +32,7 @@ The recorded results include a 50 Hz motion stream, four-second telemetry batche
 ## Demonstration
 {: #demonstration}
 
-Watch the final demonstration below, or [open the video directly]({{ "/assets/media/final-demonstration.mp4" | relative_url }}).
+The final video will show concurrent sensing, live LCD and dashboard readings, returned cloud step totals, GPS reporting, and a controlled alarm demonstration.
 
 {% include media.html id="demo-video" %}
 
