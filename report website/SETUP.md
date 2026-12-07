@@ -42,7 +42,7 @@ Google Drive uses `https://drive.google.com/file/d/FILE_ID/preview`. Check acces
 
 Six image slots are already filled from the GitHub project record: the demo-day exterior, enclosure exploded layout, integrated system diagram, supply-rail scope capture, dashboard and outdoor GPS photo. Original files were copied unchanged; `assets/media/SOURCES.md` records their source paths and commit. Each figure also links to its repository original.
 
-The demo video and timing captures remain placeholders. The enclosure illustration is labeled as a design drawing; an actual interior photograph and additional exterior angles still need to be added. The final video must demonstrate key functions, run **five minutes or less**, and have clear audio. Product photographs should show multiple angles, the exterior and the electronics inside.
+The demo video is included as `assets/media/final-demonstration.mp4` (3 minutes 35 seconds); timing captures remain placeholders. The enclosure illustration is labeled as a design drawing; an actual interior photograph and additional exterior angles still need to be added. The final video must demonstrate key functions, run **five minutes or less**, and have clear audio. Product photographs should show multiple angles, the exterior and the electronics inside.
 
 ## Preview locally
 
