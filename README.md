@@ -13,7 +13,7 @@
 
 **GitHub Repository URL:** https://github.com/upenn-embedded/final-project-f26-t13
 
-**GitHub Pages Website:** [Paw Pulse report](https://fantastic-adventure-y9pnelg.pages.github.io/) · [Website source](report%20website/index.md)
+**GitHub Pages Website:** [Paw Pulse report](https://upenn-embedded.github.io/final-project-f26-t13/) · [Website source](report%20website/index.md)
 
 **Live Dashboard URL:** [Paw Pulse](https://pawpulse.brynniiee102.com)
 
@@ -396,7 +396,7 @@ The final hardware uses the LSM6DSO, SEN0344 and Feather ESP32-S3, with GPS conn
 
 ## Final Report (Website)
 
-The [English final-report website](report%20website/index.md) is prepared in this repository's `report website/` directory using the Minimal theme. It covers the final system, data and control flow, all six SRS and five HRS items, design changes, team contributions and reflection. [Website setup and media instructions](report%20website/SETUP.md) describe local preview and publishing from this same course repository. The `Publish report website` GitHub Actions workflow automatically deploys changes to `report website/` after they reach `main`. Teammates with repository write access can edit the report Markdown, media configuration and styles directly on GitHub. The current Pages site is private and requires the appropriate GitHub access.
+The [English final-report website](report%20website/index.md) is prepared in this repository's `report website/` directory using the Minimal theme. It covers the final system, data and control flow, all six SRS and five HRS items, design changes, team contributions and reflection. [Website setup and media instructions](report%20website/SETUP.md) describe local preview and publishing from this same course repository. The `Publish report website` GitHub Actions workflow automatically deploys changes to `report website/` after they reach `main`. Teammates with repository write access can edit the report Markdown, media configuration and styles directly on GitHub. The report website is publicly accessible; editing its source requires repository write access.
 
 ### Demonstration video and product images
 

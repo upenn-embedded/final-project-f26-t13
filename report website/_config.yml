@@ -2,8 +2,8 @@ title: Paw Pulse
 description: A connected collar for motion, contact temperature, heart rate and location.
 lang: en-US
 theme: jekyll-theme-minimal
-url: https://fantastic-adventure-y9pnelg.pages.github.io
-baseurl: ""
+url: https://upenn-embedded.github.io
+baseurl: /final-project-f26-t13
 repository: upenn-embedded/final-project-f26-t13
 repository_url: https://github.com/upenn-embedded/final-project-f26-t13
 dashboard_url: https://pawpulse.brynniiee102.com

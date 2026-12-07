@@ -69,9 +69,9 @@ The workflow [`.github/workflows/report-website.yml`](../.github/workflows/repor
 1. In the repository's **Settings → Pages**, use **GitHub Actions** as the publishing source.
 2. Commit edits to `report website/` on `main`, or merge a pull request containing those edits into `main`.
 3. The **Publish report website** workflow builds and deploys automatically. Check its result under **Actions**; a failed build leaves the previous successful website in place.
-4. Open the URL reported by the successful deployment. The current repository uses `https://fantastic-adventure-y9pnelg.pages.github.io/`. The source directory's name is not part of the website URL. The workflow reads the actual Pages address for each build, including its correct asset base path.
+4. Open the URL reported by the successful deployment. The current repository uses `https://upenn-embedded.github.io/final-project-f26-t13/`. The source directory's name is not part of the website URL. The workflow reads the actual Pages address for each build, including its correct asset base path.
 
-The workflow can also be started manually under **Actions → Publish report website → Run workflow**. The repository and its Pages site are currently private; viewers need the appropriate GitHub access. Publishing uses GitHub Pages permissions; repository and site visibility are managed separately by the repository administrators.
+The workflow can also be started manually under **Actions → Publish report website → Run workflow**. The report website is public. Website viewing does not require repository write access; source edits still require the appropriate GitHub repository permissions. Publishing uses GitHub Pages permissions; repository and site visibility are managed separately by the repository administrators.
 
 ## Edit from GitHub as a teammate
 
