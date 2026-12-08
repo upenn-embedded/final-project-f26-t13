@@ -46,7 +46,31 @@ step-evidence:
   caption: "Step-count detection test (HRS-05)."
 team-photo:
   type: image
-  src: /assets/media/team-photo.jpg
+  src: /assets/media/team-photo-final.jpg
   title: Team 13
   alt: "Three team members holding the assembled Smart Pet Collar prototype in the lab."
   caption: "Team 13 with the Smart Pet Collar prototype."
+uart-evidence:
+  type: image
+  src: /assets/media/uart-sampling-evidence.png
+  title: UART sampling and HTTPS evidence
+  alt: "Serial monitor showing valid IMU frames increasing from 6434 to 6484, sequence numbers from 7874 to 7924, zero CRC errors and queue drops, and successful HTTPS requests."
+  caption: "UART summaries: good=6434 → 6484, seq=7874 → 7924, crc_bad=0, queue_drop=0. Steps, telemetry, and inference requests returned HTTP 200."
+outdoor-test:
+  type: image
+  src: /assets/media/outdoor-lcd-test.jpg
+  title: Outdoor LCD test
+  alt: "Enclosed Smart Pet Collar outdoors, showing 9.72 degrees Celsius, today and week totals of 193 steps, and RX STEPS OK."
+  caption: "Outdoor functional test; weather records indicated approximately 9 °C ambient: LCD temperature 9.72 °C, today/week totals 193 steps, and RX STEPS OK."
+csv-upload-evidence:
+  type: image
+  src: /assets/media/telemetry-upload-intervals.jpg
+  title: Telemetry upload intervals
+  alt: "Telemetry CSV excerpt showing server timestamps about four seconds apart and uptime_ms values increasing by 4000."
+  caption: "Telemetry CSV excerpt: adjacent device uptime values increase by 4,000 ms, with server receipt timestamps approximately four seconds apart."
+runtime-evidence:
+  type: image
+  src: /assets/media/battery-runtime-summary.png
+  title: Battery runtime summary
+  alt: "CSV runtime evidence with 1753 consecutive telemetry records from December 7, 2026, spanning 1 hour 56 minutes 48.152 seconds with the same boot ID and no uptime counter rollbacks."
+  caption: "Data source: telemetry CSV exported from the cloud database. The battery-powered run on December 7, 2026 contains 1,753 consecutive records with the same boot ID, from 16:45:02.332 to 18:41:50.484 EST. Logged runtime is 1 h 56 min 48.152 s. Device uptime increases throughout with no counter rollbacks. The maximum upload gap is 5.698 s."

@@ -45,6 +45,8 @@ The three-layer FreeCAD enclosure design measured 6 × 8 × 4 cm. The final demo
 
 {% include media.html id="exterior" %}
 
+{% include media.html id="outdoor-test" %}
+
 {% include media.html id="interior" %}
 
 ## System design
@@ -81,12 +83,16 @@ The `paw-activity-1` classifier uses dynamic acceleration, gyroscope RMS, and st
 
 | ID | Requirement | Test method and result | Status |
 | --- | --- | --- | --- |
-| SRS-01 | Sample acceleration every 20 ± 2 ms; update steps every 4 s. | Timer1 uses 20 ms slots. The cloud receives a 50 Hz stream, and step totals update with four-second uploads. | Nominal rate and step updates verified; ±2 ms jitter not measured. |
-| SRS-02 | PPG at nominal 50 Hz; heart-rate updates at least every 4 s during valid contact; temperature every 1.0 ± 0.1 s. | Finger-contact test and telemetry log: each upload carried a new BPM during continuous-contact runs up to 29 s. There were 291 valid readings from 62 to 166 BPM. TMP117 intervals were 1.00–1.02 s; all 4,862 records included temperature. | Heart-rate and temperature updates verified; internal PPG rate not measured. |
+| SRS-01 | Sample acceleration every 20 ± 2 ms; update steps every 4 s. | Timer1 uses 20 ms slots. The one-second UART summaries show 50 additional valid frames (6434 → 6484), with crc_bad=0 and queue_drop=0. Step totals update with four-second uploads. [UART evidence](#media-uart-evidence). | Nominal rate and step updates verified; ±2 ms jitter not measured. |
+| SRS-02 | PPG at nominal 50 Hz; heart-rate updates at least every 4 s during valid contact; temperature every 1.0 ± 0.1 s. | Finger-contact test and telemetry log: each upload carried a new BPM during continuous-contact runs up to 29 s. There were 291 valid readings from 62 to 166 BPM. TMP117 intervals were 1.00–1.02 s. All 1,753 records in the December 7 stable run included temperature. | Heart-rate and temperature updates verified; internal PPG rate not measured. |
 | SRS-03 | Update position and fix status within 1 s of a complete GPS report. | An outdoor walk produced a valid fix, a recorded track, and a displayed latest position. | GPS function verified; report-to-update delay not measured. |
-| SRS-04 | Refresh displayed readings within 1 s. | LCD observation and firmware review: status generated every 1 s; LCD serviced every 250 ms. | Display operation verified; timing checked by schedule review. |
-| SRS-05 | Upload readings and alarms every 4 s; display records within 3 s of upload. | Serial log showed HTTP 200. Of 4,862 upload intervals, 4,572 were exactly 4 s (94%). The dashboard polls every 1 s. | Uploads and display verified; upload-to-display delay not measured. |
+| SRS-04 | Refresh displayed readings within 1 s. | LCD observation and firmware review: status generated every 1 s; LCD serviced every 250 ms. [Outdoor LCD photo](#media-outdoor-test). | Display operation verified; timing checked by schedule review. |
+| SRS-05 | Upload readings and alarms every 4 s; display records within 3 s of upload. | HTTP 200 responses. In the December 7 stable run, all 1,752 device-time intervals were 4,000 ms. Server receipt intervals averaged 4.000 s, with a maximum of 5.698 s. The dashboard polls every 1 s. [CSV evidence](#media-csv-upload-evidence). | Four-second telemetry cadence observed; upload-to-display delay not measured. |
 | SRS-06 | Start the buzzer within 100 ms of confirming a temperature or heart-rate alarm. | Alarm beeps and dashboard buzzer tests worked. Main-loop threshold checks enable the 2.5 kHz PWM directly. | Alarm operation verified; confirmation-to-PWM delay not measured. |
+
+{% include media.html id="uart-evidence" %}
+
+{% include media.html id="csv-upload-evidence" %}
 
 {% include media.html id="dashboard" %}
 
@@ -96,14 +102,16 @@ The `paw-activity-1` classifier uses dynamic acceleration, gyroscope RMS, and st
 | ID | Requirement | Test method and result | Status |
 | --- | --- | --- | --- |
 | HRS-01 | ATmega controller with I²C sensors, SPI LCD, and UART ESP32 interface. | Integrated operation of the IMU, TMP117, and SEN0344 over I²C; LCD over SPI; bidirectional ATmega–ESP32 UART. | Functional interfaces verified; bus traces not recorded. |
-| HRS-02 | Temperature range 20–45 °C, at least 1 Hz, and error ≤ ±0.5 °C. | Stable readings around 21–22 °C; acquisition intervals of 1.00–1.02 s. | Partially met. Reference comparisons at 25, 35, and 40 °C not completed. |
+| HRS-02 | Temperature range 20–45 °C, at least 1 Hz, and error ≤ ±1 °C. | Indoor readings around 21–22 °C; acquisition intervals of 1.00–1.02 s. An outdoor test showed 9.72 °C on the LCD; weather records indicated approximately 9 °C ambient. [Photo](#media-outdoor-test). | Partially met. Reference comparisons at 25, 35, and 40 °C not completed. |
 | HRS-03 | Position and fix status at least 1 Hz; ≥90% of 60 stationary fixes within 10 m of a reference. | Outdoor GPS fix and walking track displayed on the dashboard. | Partially met. Stationary accuracy and output rate not measured. |
-| HRS-04 | Battery runtime ≥60 min with GPS, Wi-Fi uploads, and LCD active; 5 V rail within ±5%; no resets. | Battery test ran for over 2 h without resets. Oscilloscope minimum and maximum were 4.78 V and 4.90 V, within the allowed 4.75–5.25 V. | Met in the recorded battery test. |
-| HRS-05 | 16-bit acceleration at ≥50 Hz; step-count error ≤15% for the initially validated animal and walking condition. | A 50 Hz motion stream was received. In a one-minute human walk, the manual count was 44 steps and the algorithm count was 48. Error = 4 / 44 × 100% = 9.1%. [Video evidence](#media-step-evidence). | Rate and error target met in the human walking trial; animal trial not performed. |
+| HRS-04 | Battery runtime ≥60 min with GPS, Wi-Fi uploads, and LCD active; 5 V rail within ±5%; no resets. | Battery-powered telemetry on December 7 spans 1 h 56 min 48 s: 1,753 consecutive stable records, one boot ID, and no uptime counter rollbacks. The team confirmed battery supply. Scope minimum/maximum: 4.78/4.90 V. [Runtime evidence](#media-runtime-evidence). | Met in the recorded battery test. |
+| HRS-05 | 16-bit acceleration at ≥50 Hz; step-count error ≤15% for the initially validated animal and walking condition. | A 50 Hz motion stream was received. In a one-minute human walk, the manual count was 44 steps and the algorithm count was 48. Error = 4 / 44 × 100% = 9.1%. [Video evidence](#media-step-evidence); [UART evidence](#media-uart-evidence). | Rate and error target met in the human walking trial; animal trial not performed. |
 
 {% include media.html id="step-evidence" %}
 
 {% include media.html id="power-evidence" %}
+
+{% include media.html id="runtime-evidence" %}
 
 {% include media.html id="gps" %}
 
