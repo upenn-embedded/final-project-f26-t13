@@ -1,58 +1,42 @@
 <!DOCTYPE html>
-<!-- Custom report layout; theme styles supplied by pages-themes/minimal. -->
+<!-- Adapted from the Minimal theme's left-header, right-content layout. -->
 <html lang="{{ site.lang | default: 'en-US' }}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     {% seo %}
-    <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}">
+    {% assign style_version = site.github.build_revision | default: site.time %}
+    <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}?v={{ style_version | url_encode }}">
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to report</a>
-    <header class="site-header">
-      <div class="inner">
-        <p class="course-line">University of Pennsylvania · ESE 5190 · Fall 2026</p>
-        <a class="site-title" href="{{ '/' | relative_url }}"><h1>{{ site.title }}</h1></a>
-        <h2>{{ site.description }}</h2>
-        <p class="header-meta">Final project report · Team 13</p>
-        <div class="header-links">
-          <a href="{{ site.repository_url }}">Project repository</a>
-          <a href="{{ site.dashboard_url }}">Live dashboard</a>
-        </div>
-      </div>
-    </header>
-    <div id="content-wrapper">
-      <div class="inner report-grid">
-        <main id="main-content" tabindex="-1">
-          {{ content }}
-        </main>
-        <aside id="sidebar" aria-label="Report navigation">
-          <div class="sidebar-inner">
-            <p class="sidebar-heading">In this report</p>
-            <nav aria-label="Contents">
-              <a href="#overview">Overview</a>
-              <a href="#demonstration">Demonstration</a>
-              <a href="#final-product">Final product</a>
-              <a href="#system-design">System design</a>
-              <a href="#software-validation">SRS validation</a>
-              <a href="#hardware-validation">HRS validation</a>
-              <a href="#design-evolution">Design evolution</a>
-              <a href="#conclusion">Conclusion</a>
-              <a href="#team">Team</a>
-              <a href="#appendix">Appendix & sources</a>
-            </nav>
-            <div class="sidebar-team">
-              <p class="sidebar-heading">Paw Pulse</p>
-              <p>Yifan Ye<br>Zheng Li<br>Junhao Li</p>
-              <p><a href="{{ site.repository_url }}/blob/main/README.md">Proposal & sprint record</a></p>
-            </div>
-            <p class="sidebar-note">Project images come from the repository. Placeholders mark media still to be added. Numerical results are drawn from the team's README.</p>
-            <a class="back-top" href="#top">Back to top</a>
-          </div>
-        </aside>
-      </div>
+    <div class="wrapper">
+      <header class="report-sidebar">
+        <h1><a href="{{ '/' | relative_url }}">{{ site.title }}</a></h1>
+        <p class="project-description">{{ site.description }}</p>
+        <p class="course-line">University of Pennsylvania<br>ESE 5190 · Fall 2026<br>Final project · Team 13</p>
+        <p class="view"><a href="{{ site.repository_url }}">View the project on GitHub</a><br><a href="{{ site.dashboard_url }}">Open the live dashboard</a></p>
+        <nav class="report-nav" aria-label="Report contents">
+          <p class="sidebar-heading">In this report</p>
+          <a href="#overview">Overview</a>
+          <a href="#demonstration">Demonstration</a>
+          <a href="#final-product">Final product</a>
+          <a href="#system-design">System design</a>
+          <a href="#software-validation">SRS validation</a>
+          <a href="#hardware-validation">HRS validation</a>
+          <a href="#design-evolution">Design evolution</a>
+          <a href="#conclusion">Conclusion</a>
+          <a href="#team">Team</a>
+          <a href="#appendix">Appendix & sources</a>
+        </nav>
+        <p class="sidebar-team">Yifan Ye<br>Zheng Li<br>Junhao Li</p>
+        <p class="sidebar-links"><a href="{{ site.repository_url }}/blob/main/README.md">Proposal & sprint record</a><br><a href="#top">Back to top</a></p>
+      </header>
+      <section id="main-content" aria-label="Final project report" tabindex="-1">
+        {{ content }}
+      </section>
     </div>
-    <footer class="inner site-footer">
+    <footer class="site-footer">
       <p>Paw Pulse · ESE 5190 Final Project · Team 13</p>
       <p>Built for <a href="https://pages.github.com/">GitHub Pages</a> with the <a href="https://github.com/pages-themes/minimal">Minimal theme</a>.</p>
     </footer>
