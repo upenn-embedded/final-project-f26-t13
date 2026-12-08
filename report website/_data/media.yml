@@ -39,3 +39,8 @@ gps:
   title: Outdoor GPS test
   alt: "Outdoor prototype test with the GPS page showing a recorded route."
   caption: "Outdoor GPS test and recorded route."
+step-evidence:
+  type: embed
+  src: https://www.youtube.com/embed/AUWxP7XrxSI
+  title: Step-count evidence
+  caption: "Step-count detection test (HRS-05)."

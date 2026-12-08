@@ -1,12 +1,12 @@
 ---
-title: Final project report
+title: Smart Pet Collar
 description: "Paw Pulse final project: implementation, demonstration, SRS and HRS results, and conclusion."
 ---
 
 <div id="top"></div>
 <p class="report-label">ESE 5190 · Team 13</p>
 
-# Paw Pulse Final Project Report
+# Smart Pet Collar
 
 **Yifan Ye · Zheng Li · Junhao Li**<br>
 Final demonstration: December 4, 2026
@@ -99,7 +99,9 @@ The `paw-activity-1` classifier uses dynamic acceleration, gyroscope RMS, and st
 | HRS-02 | Temperature range 20–45 °C, at least 1 Hz, and error ≤ ±0.5 °C. | Stable readings around 21–22 °C; acquisition intervals of 1.00–1.02 s. | Partially met. Reference comparisons at 25, 35, and 40 °C not completed. |
 | HRS-03 | Position and fix status at least 1 Hz; ≥90% of 60 stationary fixes within 10 m of a reference. | Outdoor GPS fix and walking track displayed on the dashboard. | Partially met. Stationary accuracy and output rate not measured. |
 | HRS-04 | Battery runtime ≥60 min with GPS, Wi-Fi uploads, and LCD active; 5 V rail within ±5%; no resets. | Battery test ran for over 2 h without resets. Oscilloscope minimum and maximum were 4.78 V and 4.90 V, within the allowed 4.75–5.25 V. | Met in the recorded battery test. |
-| HRS-05 | 16-bit acceleration at ≥50 Hz; step-count error ≤15% for the initially validated animal and walking condition. | A 50 Hz motion stream was received. In a one-minute human walk, the manual count was 44 steps and the algorithm count was 48. Error = 4 / 44 × 100% = 9.1%. | Rate and error target met in the human walking trial; animal trial not performed. |
+| HRS-05 | 16-bit acceleration at ≥50 Hz; step-count error ≤15% for the initially validated animal and walking condition. | A 50 Hz motion stream was received. In a one-minute human walk, the manual count was 44 steps and the algorithm count was 48. Error = 4 / 44 × 100% = 9.1%. [Video evidence](#media-step-evidence). | Rate and error target met in the human walking trial; animal trial not performed. |
+
+{% include media.html id="step-evidence" %}
 
 {% include media.html id="power-evidence" %}
 
