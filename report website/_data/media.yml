@@ -44,3 +44,9 @@ step-evidence:
   src: https://www.youtube.com/embed/AUWxP7XrxSI
   title: Step-count evidence
   caption: "Step-count detection test (HRS-05)."
+team-photo:
+  type: image
+  src: /assets/media/team-photo.jpg
+  title: Team 13
+  alt: "Three team members holding the assembled Smart Pet Collar prototype in the lab."
+  caption: "Team 13 with the Smart Pet Collar prototype."

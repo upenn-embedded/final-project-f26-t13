@@ -132,6 +132,8 @@ The enclosure had to accommodate development boards, batteries, wiring, and cont
 ## Team
 {: #team}
 
+{% include media.html id="team-photo" %}
+
 | Team member | Contribution |
 | --- | --- |
 | Junhao Li | Power and wiring, IMU acquisition, ATmega-to-ESP32 UART, and system integration. |
