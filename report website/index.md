@@ -72,7 +72,7 @@ The main loop checks enabled alarm thresholds: temperature ≥ 40 °C, heart rat
 
 ### Cloud processing
 
-The `paw-ica-1` step detector adapts the course ICA detector. It selects 10 Hz acceleration from the 50 Hz stream and counts threshold crossings using hysteresis and minimum spacing. Stored totals persist across device sessions and appear in daily and weekly histories.
+The `paw-ica-1` step detector selects 10 Hz acceleration from the 50 Hz stream and counts threshold crossings using hysteresis and minimum spacing. Stored totals persist across device sessions and appear in daily and weekly histories.
 
 The `paw-activity-1` classifier uses dynamic acceleration, gyroscope RMS, and step cadence to assign four motion labels to each four-second batch.
 
