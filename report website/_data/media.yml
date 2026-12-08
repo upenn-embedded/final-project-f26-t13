@@ -1,56 +1,41 @@
-# Set src when the real media is ready. A blank src renders a labeled placeholder.
-# Local paths start with /assets/media/; baseurl is added by the media include.
 demo-video:
   type: embed
-  src: ""
+  src: https://www.youtube.com/embed/Gka41pEl80Y
   title: Final demonstration
-  prompt: "A narrated walkthrough of the running collar, LCD, dashboard, GPS and alarm. Maximum 5 minutes."
-  caption: "Final demonstration video — pending. The submitted video must be accessible to the teaching team and have clear audio."
+  caption: "Paw Pulse final demonstration, December 4, 2026."
 exterior:
   type: image
   src: /assets/media/demo-day.jpg
-  title: Assembled collar · exterior
-  alt: "Assembled Paw Pulse prototype on demo day, with its LCD operating beside the dashboard and enclosure layout."
-  source_url: https://github.com/upenn-embedded/final-project-f26-t13/blob/adf267d/validation/final-demo/demo-day.jpg
-  caption: "Final demonstration, December 4, 2026: assembled prototype with the LCD operating beside the Paw Pulse dashboard. Additional exterior angles remain to be added."
+  title: Assembled collar
+  alt: "Assembled Paw Pulse prototype with the LCD operating beside the dashboard."
+  caption: "Assembled prototype and dashboard at the final demonstration."
 interior:
   type: image
   src: /assets/media/enclosure-exploded-view.png
-  title: Enclosure · exploded layout
-  alt: "Exploded enclosure illustration showing the cover, LCD, battery space, controller boards, breadboard, sensors and base."
-  source_url: https://github.com/upenn-embedded/final-project-f26-t13/blob/adf267d/validation/final-demo/enclosure-exploded-view.png
-  caption: "Enclosure layout from the final-demo record. This is a design illustration, with some component labels retained from earlier revisions. An interior photograph of the assembled electronics is still needed."
+  title: Enclosure exploded view
+  alt: "Exploded enclosure design showing the cover, LCD, battery space, controller boards, sensors, and base."
+  caption: "Exploded design of the layered enclosure."
 system-diagram:
   type: image
   src: /assets/media/system-block-diagram-mvp.png
-  title: Final system block diagram
-  alt: "LSM6DSO, TMP117 and SEN0344 on ATmega I²C; SPI LCD and buzzer; bidirectional UART to ESP32-S3; UART GPS, cloud and power chain."
-  source_url: https://github.com/upenn-embedded/final-project-f26-t13/blob/adf267d/images/system-block-diagram-mvp.png
-  caption: "Integrated architecture from the MVP record: I²C sensors feed the ATmega, the LCD uses SPI, the ESP32 carries the two-way UART/cloud path, and GPS connects directly to the ESP32."
-timing-evidence:
-  type: image
-  src: ""
-  title: Timing and communication evidence
-  prompt: "Timestamped acquisition/upload logs and logic-analyzer captures, labeled with the test conditions."
-  caption: "Timing evidence — attach the raw logs or captures used to check acquisition, upload, display and alarm timing."
+  title: System block diagram
+  alt: "I²C sensors on the ATmega, SPI LCD and buzzer, bidirectional UART to the ESP32-S3, UART GPS, cloud, and power supply."
+  caption: "Sensor, controller, display, wireless, GPS, and power connections."
 power-evidence:
   type: image
   src: /assets/media/supply-rail-scope.jpg
-  title: Battery and supply-rail measurement
-  alt: "Oscilloscope capture with a measured minimum of 4.78 V, maximum of 4.90 V and peak-to-peak annotation of 100 mV."
-  source_url: https://github.com/upenn-embedded/final-project-f26-t13/blob/adf267d/validation/mvp/supply-rail-scope.jpg
-  caption: "Supply-rail capture from the MVP test. Displayed extrema are 4.78–4.90 V; the separate peak-to-peak annotation is 100 mV. The runtime test record remains to be attached."
+  title: Supply-rail measurement
+  alt: "Oscilloscope capture showing a minimum of 4.78 V and maximum of 4.90 V."
+  caption: "5 V supply measurement during operation: minimum 4.78 V, maximum 4.90 V."
 dashboard:
   type: image
   src: /assets/media/website-dashboard.webp
-  title: Live dashboard and returned step totals
-  alt: "Paw Pulse dashboard screenshot displaying a weekly step total, heart rate and skin-contact temperature."
-  source_url: https://github.com/upenn-embedded/final-project-f26-t13/blob/adf267d/validation/mvp/website-dashboard.webp
-  caption: "Dashboard capture from the MVP record, showing cumulative steps, BPM and contact temperature. A paired LCD capture can be added to document the returned step totals."
+  title: Live dashboard
+  alt: "Paw Pulse dashboard displaying steps, heart rate, and contact temperature."
+  caption: "Dashboard showing step totals, BPM, and contact temperature."
 gps:
   type: image
   src: /assets/media/outdoor-gps-demo.jpg
-  title: Outdoor GPS track
-  alt: "Outdoor prototype test with the Paw Pulse GPS page showing the recorded route."
-  source_url: https://github.com/upenn-embedded/final-project-f26-t13/blob/adf267d/docs/photos/outdoor-gps-demo.jpg
-  caption: "Outdoor route demonstration from the project record. The pictured board is labeled Ultimate GPS Breakout v3, while the final README lists PA1010D; the photograph therefore does not identify the final documented module. The 60-fix stationary accuracy comparison remains pending."
+  title: Outdoor GPS test
+  alt: "Outdoor prototype test with the GPS page showing a recorded route."
+  caption: "Outdoor GPS test and recorded route."

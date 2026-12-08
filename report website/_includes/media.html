@@ -7,7 +7,7 @@
     {% if beginning == '/' %}{% assign source = source | relative_url %}{% endif %}
     {% case media.type %}
       {% when 'embed' %}
-        <div class="embed-frame"><iframe src="{{ source | escape }}" title="{{ media.title | escape }}" loading="lazy" allowfullscreen></iframe></div>
+        <div class="embed-frame"><iframe src="{{ source | escape }}" title="{{ media.title | escape }}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>
       {% when 'video' %}
         <video controls preload="metadata" aria-label="{{ media.title | escape }}"><source src="{{ source | escape }}">Your browser cannot play this video. <a href="{{ source | escape }}">Open the demo video</a>.</video>
       {% else %}
