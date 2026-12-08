@@ -396,38 +396,59 @@ The final hardware uses the LSM6DSO, SEN0344 and Feather ESP32-S3, with GPS conn
 
 ## Final Report (Website)
 
-The [English final-report website](report%20website/index.md) is prepared in this repository's `report website/` directory using the Minimal theme. It covers the final system, data and control flow, all six SRS and five HRS items, design changes, team contributions and reflection. [Website setup and media instructions](report%20website/SETUP.md) describe local preview and publishing from this same course repository. The `Publish report website` GitHub Actions workflow automatically deploys changes to `report website/` after they reach `main`. Teammates with repository write access can edit the report Markdown, media configuration and styles directly on GitHub. The report website is publicly accessible; editing its source requires repository write access.
+[Final report website](https://upenn-embedded.github.io/final-project-f26-t13/)
 
-### Demonstration video and product images
+### 1. Final Product Video
 
-**Video placeholder:** add an accessible final demonstration of five minutes or less, with clear narration. Show concurrent sensing, the LCD and dashboard, returned cloud step totals, GPS and a controlled alarm test.
+[Watch the final demonstration](https://www.youtube.com/watch?v=Gka41pEl80Y).
 
-**Product images:** the website includes the repository's demo-day photograph, enclosure exploded layout, integrated system diagram, dashboard, outdoor GPS photograph and supply-rail capture. The enclosure illustration is labeled as a design drawing. Additional exterior angles and an actual interior photograph are still needed; video and timing captures remain placeholders. Earlier prototype and CAD images above remain part of the development record.
+### 2. Final Product Images
 
-### Validation summary
+Assembled prototype at the final demonstration:
 
-The MVP tables above give the requirement-by-requirement observations. The website distinguishes demonstrated operation and reported measurements from numerical deadlines inferred from firmware scheduling.
+<p align="center"><img src="report%20website/assets/media/demo-day.jpg" alt="Assembled Smart Pet Collar with its LCD operating beside the dashboard" width="560"></p>
 
-| Requirement | Method and reported result | Evidence limit |
-| --- | --- | --- |
-| SRS-01 · Motion sampling and steps | Timer1 schedules 20 ms slots; the cloud receives a 50 Hz stream and step totals update with four-second uploads. | A timestamp capture is needed to establish the ±2 ms sampling bound under concurrent load. |
-| SRS-02 · Health reporting | Finger-contact test and telemetry log: 291 valid BPM values; TMP117 reads every 1.00–1.02 s; all 4,862 records carried temperature. | Internal PPG sampling rate and physiological accuracy require separate evidence. |
-| SRS-05 · Upload and dashboard | HTTP 200 responses. December 7 stable run: all 1,752 device-time intervals were 4,000 ms; server receipt intervals averaged 4.000 s, with a maximum of 5.698 s. The dashboard polls once per second. | Paired upload/browser timestamps are needed to establish the three-second display bound. |
-| HRS-01 · Interfaces | Integrated operation of I²C sensors, SPI LCD and two-way ATmega–ESP32 UART; GPS uses UART to the ESP32. | Add the prescribed bus traces. |
-| HRS-04 · Battery and rail | Battery-powered telemetry on December 7 spans 1 h 56 min 48 s, with 1,753 stable records, one boot ID and no uptime counter rollbacks. Battery supply was confirmed by the team. Scope extrema were 4.78–4.90 V. | Preserve the load conditions and original scope/runtime records; the extrema span 120 mV, while the earlier caption separately states 100 mV peak-to-peak. |
-| HRS-05 · Step count | One-minute human walk: 44 manual steps and 48 algorithm steps; absolute relative error = 4/44 = 9.1%. | This single human trial does not establish animal-specific accuracy. |
+Outdoor functional test:
 
-Temperature reference accuracy, stationary GPS accuracy, GPS/display/alarm timing bounds and animal-specific results remain open. The final documented digital sensor interfaces also do not establish the manual's analog-input/MCU-ADC requirement. The report records these gaps without treating them as completed tests.
+<p align="center"><img src="report%20website/assets/media/outdoor-lcd-test.jpg" alt="Enclosed collar outdoors displaying 9.72 degrees Celsius, step totals and RX STEPS OK" width="440"></p>
 
-### Conclusion and reflection
+Exploded enclosure design:
 
-The main accomplishment was completing an enclosed, battery-powered system with concurrent sensing, local feedback and a two-way cloud link. Health measurements and motion travel from the ATmega through the ESP32 to the dashboard, while step totals and commands return to the collar LCD and local controller.
+<p align="center"><img src="report%20website/assets/media/enclosure-exploded-view.png" alt="Exploded design showing the enclosure layers and internal component layout" width="800"></p>
 
-Bring-up showed why the actual sensor identity and module protocol must be checked before integration. Stable finger contact mattered for repeated BPM results. Combining fast motion sampling, slower health readings, display transfers and network batches made timing responsibilities explicit. Mechanical assembly added constraints around board dimensions, battery space, wiring and sensor contact.
+### 3. SRS Validation
 
-Our approach changed from MCU-side steps and button-switched pages to cloud step processing, a single LCD status page and dashboard controls. The final hardware also changed from several proposed components, as described in the final demonstration section above.
+| ID | Requirement | Test method and result | Status |
+| --- | --- | --- | --- |
+| SRS-01 | Sample acceleration every 20 ± 2 ms; update steps every 4 s. | Timer1 uses 20 ms slots. The one-second UART summaries show 50 additional valid frames (6434 → 6484), with crc_bad=0 and queue_drop=0. Step totals update with four-second uploads. [UART evidence](report%20website/assets/media/uart-sampling-evidence.png). | Nominal rate and step updates verified; ±2 ms jitter not measured. |
+| SRS-02 | PPG at nominal 50 Hz; heart-rate updates at least every 4 s during valid contact; temperature every 1.0 ± 0.1 s. | Finger-contact test and telemetry log: each upload carried a new BPM during continuous-contact runs up to 29 s. There were 291 valid readings from 62 to 166 BPM. TMP117 intervals were 1.00–1.02 s. All 1,753 records in the December 7 stable run included temperature. | Heart-rate and temperature updates verified; internal PPG rate not measured. |
+| SRS-05 | Upload readings and alarms every 4 s; display records within 3 s of upload. | HTTP 200 responses. In the December 7 stable run, all 1,752 device-time intervals were 4,000 ms. Server receipt intervals averaged 4.000 s, with a maximum of 5.698 s. The dashboard polls every 1 s. [CSV evidence](report%20website/assets/media/telemetry-upload-intervals.jpg). | Four-second telemetry cadence observed; upload-to-display delay not measured. |
 
-Starting again, we would capture reference measurements and timing traces earlier, freeze the final component list sooner, and reserve more time for enclosure fit and contact tests. Next steps are controlled temperature and stationary GPS comparisons, repeated reference-counted walks, synchronized timing measurements, and animal recordings before making pet-specific accuracy claims.
+<p align="center"><img src="report%20website/assets/media/uart-sampling-evidence.png" alt="UART summaries showing 50 additional valid frames per second, zero CRC errors and queue drops, and HTTP 200 responses" width="640"></p>
+
+<p align="center"><img src="report%20website/assets/media/telemetry-upload-intervals.jpg" alt="Telemetry CSV showing adjacent device uptime values increasing by 4000 milliseconds" width="640"></p>
+
+### 4. HRS Validation
+
+| ID | Requirement | Test method and result | Status |
+| --- | --- | --- | --- |
+| HRS-01 | ATmega controller with I²C sensors, SPI LCD, and UART ESP32 interface. | Integrated operation of the IMU, TMP117, and SEN0344 over I²C; LCD over SPI; bidirectional ATmega–ESP32 UART. | Functional interfaces verified; bus traces not recorded. |
+| HRS-04 | Battery runtime ≥60 min with GPS, Wi-Fi uploads, and LCD active; 5 V rail within ±5%; no resets. | Battery-powered telemetry on December 7 spans 1 h 56 min 48 s: 1,753 consecutive stable records, one boot ID, and no uptime counter rollbacks. The team confirmed battery supply. Scope minimum/maximum: 4.78/4.90 V. [Runtime evidence](report%20website/assets/media/battery-runtime-evidence.png). | Met in the recorded battery test. |
+| HRS-05 | 16-bit acceleration at ≥50 Hz; step-count error ≤15% for the initially validated animal and walking condition. | A 50 Hz motion stream was received. In a one-minute human walk, the manual count was 44 steps and the algorithm count was 48. Error = 4 / 44 × 100% = 9.1%. [Video evidence](https://www.youtube.com/watch?v=AUWxP7XrxSI); [UART evidence](report%20website/assets/media/uart-sampling-evidence.png). | Rate and error target met in the human walking trial; animal trial not performed. |
+
+<p align="center"><img src="report%20website/assets/media/supply-rail-scope.jpg" alt="Oscilloscope capture showing a supply minimum of 4.78 V and maximum of 4.90 V" width="440"></p>
+
+<p align="center"><img src="report%20website/assets/media/battery-runtime-evidence.png" alt="Battery-powered run with 1753 stable records spanning 1 hour 56 minutes 48 seconds, one boot ID and no uptime counter rollbacks" width="640"></p>
+
+[Watch the step-count test](https://www.youtube.com/watch?v=AUWxP7XrxSI): 44 manually counted steps and 48 estimated steps, giving 9.1% error in the human walking trial.
+
+### 5. Conclusion
+
+The final prototype combined sensing, local feedback, GPS, and two-way cloud communication in an enclosed, battery-powered system.
+
+Early sensor integration required matching the connected IMU and heart-rate module to their register maps and protocols. Stable finger contact improved BPM availability. Moving step counting to the cloud required a return UART path so the LCD could display the same totals as the website. Separating 20 ms motion slots from slower sensor reads, incremental LCD drawing, and network uploads allowed these functions to run together.
+
+The enclosure had to accommodate development boards, batteries, wiring, and contact sensors. Future work is to reduce its size, improve sensor mounting, complete the temperature and GPS reference tests, and measure sampling, display, and alarm timing under concurrent load. We would allocate more time to reference measurements and enclosure fitting in a second iteration.
 
 ## References
 
